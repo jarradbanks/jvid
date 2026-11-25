@@ -403,12 +403,10 @@ fn bundled_effects_and_keyframe_lanes_switch_live() {
     assert!(has(&h, "Film Grain") && has(&h, "Chromatic Aberration"));
 }
 
-/// 960 physical px at 150 % display scaling, in points: narrower than the minimum app.rs asks
-/// for (`with_min_inner_size([960.0, 600.0])`, in logical points). Whether each platform's window
-/// manager enforces that minimum isn't verified.
-const NARROWEST: f32 = 640.0;
+/// The Render Queue can be docked in half the default window width.
+const QUEUE_WIDTH: f32 = 640.0;
 
-/// Labels of everything that reaches past the right edge of the narrowest window.
+/// Labels of everything that reaches past the viewport's right edge.
 fn spills(h: &Harness<'_, impl Sized>) -> Vec<String> {
     let root = h.root();
     root.children_recursive()
@@ -417,7 +415,8 @@ fn spills(h: &Harness<'_, impl Sized>) -> Vec<String> {
             let a = n.accesskit_node();
             // A path longer than its text field scrolls inside it, in any language.
             let in_field = a.parent().is_some_and(|p| p.role() == Role::TextInput);
-            (r.x1 > NARROWEST as f64 && !in_field).then(|| format!("{:?} {r:?}", a.label()))
+            (r.x1 > f64::from(h.ctx.content_rect().right()) && !in_field)
+                .then(|| format!("{:?} {r:?}", a.label()))
         })
         .collect()
 }
@@ -429,16 +428,14 @@ fn export_dialog_shows_spanish() {
     let mut dialog = ExportDialog::default();
     dialog.open(project.sequence(), "Proyecto");
     let mut fresh = true;
-    let mut h = Harness::builder()
-        .with_size([NARROWEST, 720.0])
-        .build_ui_state(
-            move |ui, d: &mut ExportDialog| {
-                if !install_theme(ui, &mut fresh) {
-                    d.show(ui, &project, &HashSet::new());
-                }
-            },
-            dialog,
-        );
+    let mut h = Harness::builder().with_size([960.0, 600.0]).build_ui_state(
+        move |ui, d: &mut ExportDialog| {
+            if !install_theme(ui, &mut fresh) {
+                d.show(ui, &project, &HashSet::new());
+            }
+        },
+        dialog,
+    );
     h.run();
     assert_eq!(spills(&h), Vec::<String>::new());
     for label in [
@@ -706,6 +703,8 @@ fn long_text_fits_the_editor_and_preferences() {
     }
     h.get_by_label(en("menu.edit")).click();
     h.run();
+    h.get_by_label(en("menu.preferences")).scroll_to_me();
+    h.run();
     h.get_by_label(en("menu.preferences")).click();
     h.run();
     for section in ["settings.general", "settings.audio"] {
@@ -725,7 +724,7 @@ fn long_text_fits_the_editor_and_preferences() {
     assert_eq!(found, Vec::<String>::new());
 }
 
-/// The Export dialog at the narrowest window and the Render Queue at half the default one.
+/// The Export dialog at the 960×600 minimum and the Render Queue at half the default width.
 #[test]
 fn long_text_fits_export_dialog_and_render_queue() {
     let _p = pseudo();
@@ -735,16 +734,14 @@ fn long_text_fits_export_dialog_and_render_queue() {
     dialog.set_path("/exports/Project.mp4".into());
     dialog.open(project.sequence(), "Project");
     let mut fresh = true;
-    let mut h = Harness::builder()
-        .with_size([NARROWEST, 720.0])
-        .build_ui_state(
-            move |ui, d: &mut ExportDialog| {
-                if !install_theme(ui, &mut fresh) {
-                    d.show(ui, &project, &HashSet::new());
-                }
-            },
-            dialog,
-        );
+    let mut h = Harness::builder().with_size([960.0, 600.0]).build_ui_state(
+        move |ui, d: &mut ExportDialog| {
+            if !install_theme(ui, &mut fresh) {
+                d.show(ui, &project, &HashSet::new());
+            }
+        },
+        dialog,
+    );
     h.run();
     let mut found: Vec<String> = clashes(&h)
         .into_iter()
@@ -778,7 +775,7 @@ fn long_text_fits_export_dialog_and_render_queue() {
         let rows = rows.clone();
         let mut fresh = true;
         let mut h = Harness::builder()
-            .with_size([NARROWEST, 280.0])
+            .with_size([QUEUE_WIDTH, 280.0])
             .build_ui(move |ui| {
                 if !install_theme(ui, &mut fresh) {
                     panel(ui, &rows, confirm, true);

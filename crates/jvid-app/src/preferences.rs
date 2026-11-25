@@ -158,7 +158,9 @@ impl Preferences {
         ui.spacing_mut().item_spacing.y = 2.0;
         ui.horizontal(|ui| {
             ui.add_space(space::S8);
-            ui.label(egui::RichText::new(tr!("settings.title")).font(theme::headline()));
+            let title = tr!("settings.title");
+            ui.add(egui::Label::new(egui::RichText::new(title).font(theme::headline())).truncate())
+                .on_hover_text(title);
         });
         ui.add_space(space::S12 - 2.0);
         let sections = [

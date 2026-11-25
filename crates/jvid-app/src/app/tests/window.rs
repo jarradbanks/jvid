@@ -34,6 +34,30 @@ pub(super) fn pointer_click(h: &mut Harness<'_, App>, at: egui::Pos2) {
 }
 
 #[test]
+fn window_glyphs_survive_live_language_switches() {
+    if crate::test_util::isolate_locale() {
+        return;
+    }
+    let mut h = plain_harness();
+    for language in ["nl", "de", "ja", "en"] {
+        j_ui::i18n::set_language(language);
+        h.run_steps(4);
+        h.ctx.fonts_mut(|fonts| {
+            assert_eq!(
+                fonts.definitions().families[&egui::FontFamily::Proportional][0],
+                "inter"
+            );
+            for glyph in ['\u{E120}', '\u{E16B}', '\u{E0A2}'] {
+                assert!(
+                    fonts.has_glyph(&theme::icon_font(), glyph),
+                    "{language}: {glyph}"
+                );
+            }
+        });
+    }
+}
+
+#[test]
 fn action_bar_controls_fit_long_names_and_every_translation() {
     if crate::test_util::isolate_locale() {
         return;
@@ -441,6 +465,8 @@ fn soft_migration_captures() {
             .unwrap();
     }
     h.get_by_label(tr!("settings.done")).click();
+    h.run();
+    assert!(!h.state().preferences.is_open());
     h.state_mut().theme = j_ui::themes::LiveTheme::new("dark");
     j_ui::i18n::set_language("nl");
     h.state_mut().on_welcome = true;

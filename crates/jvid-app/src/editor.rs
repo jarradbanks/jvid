@@ -4,7 +4,7 @@ pub(crate) mod panel;
 mod tool_button;
 pub(crate) use tool_button::ToolButton;
 
-use egui::{FontDefinitions, Ui};
+use egui::{FontData, FontDefinitions, Ui};
 use j_ui::theme::{self, ComponentStyle};
 
 pub(crate) mod tokens {
@@ -34,12 +34,14 @@ pub(crate) mod tokens {
 }
 
 pub(crate) fn install(ctx: &egui::Context) {
-    theme::install(ctx);
+    // One font callback keeps Inter, locale fallbacks and window glyphs together.
+    ctx.set_global_style(theme::style());
     ctx.set_fonts(fonts());
     let language = std::sync::Mutex::new(j_ui::i18n::language());
     ctx.on_begin_pass(
         "editor fonts",
         std::sync::Arc::new(move |ui| {
+            sync_hairlines(ui.ctx());
             let mut shown = language.lock().unwrap_or_else(|error| error.into_inner());
             if *shown != j_ui::i18n::language() {
                 *shown = j_ui::i18n::language();
@@ -50,11 +52,42 @@ pub(crate) fn install(ctx: &egui::Context) {
     );
 }
 
+fn sync_hairlines(ctx: &egui::Context) {
+    let width = 1.0 / ctx.pixels_per_point();
+    if ctx.global_style().visuals.window_stroke.width == width {
+        return;
+    }
+    ctx.global_style_mut(|style| {
+        style.visuals.window_stroke.width = width;
+        let widgets = &mut style.visuals.widgets;
+        for state in [
+            &mut widgets.noninteractive,
+            &mut widgets.inactive,
+            &mut widgets.hovered,
+            &mut widgets.active,
+            &mut widgets.open,
+        ] {
+            state.bg_stroke.width = width;
+        }
+    });
+}
+
 fn fonts() -> FontDefinitions {
     let mut fonts = theme::fonts(j_ui::i18n::language());
     for family in fonts.families.values_mut() {
         family.retain(|face| !face.starts_with("figtree"));
     }
+    fonts.font_data.insert(
+        "lucide-window".into(),
+        std::sync::Arc::new(FontData::from_static(include_bytes!(
+            "../assets/lucide-window.ttf"
+        ))),
+    );
+    fonts
+        .families
+        .entry(theme::icon_font().family)
+        .or_default()
+        .push("lucide-window".into());
     fonts
 }
 

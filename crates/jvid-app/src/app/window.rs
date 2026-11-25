@@ -21,7 +21,6 @@ fn maximized(ui: &Ui) -> bool {
 }
 /// Adds window controls from the right edge inwards.
 pub(crate) fn buttons(ui: &mut Ui) {
-    install_icons(ui);
     let maximized = maximized(ui);
     let (glyph, label) = if maximized {
         ("\u{E0A2}", tr!("window.restore"))
@@ -46,25 +45,6 @@ pub(crate) fn buttons(ui: &mut Ui) {
             ui.ctx().send_viewport_cmd(command);
         }
     }
-}
-
-fn install_icons(ui: &Ui) {
-    use egui::epaint::text::{FontInsert, FontPriority, InsertFontFamily};
-    let language = j_ui::i18n::language();
-    let id = egui::Id::new("window_icons_language");
-    if ui.ctx().data(|data| data.get_temp::<&'static str>(id)) == Some(language) {
-        return;
-    }
-    ui.ctx().data_mut(|data| data.insert_temp(id, language));
-    ui.ctx().add_font(FontInsert::new(
-        "lucide-window",
-        egui::FontData::from_static(include_bytes!("../../assets/lucide-window.ttf")),
-        vec![InsertFontFamily {
-            family: j_ui::theme::icon_font().family,
-            priority: FontPriority::Lowest,
-        }],
-    ));
-    ui.ctx().request_discard("window_icons");
 }
 
 /// Hand edge gestures to the platform's native interactive resize operation.

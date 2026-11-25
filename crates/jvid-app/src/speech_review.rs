@@ -842,7 +842,12 @@ impl Review {
         let current = self.plan.current(project, revision) && self.error != Some(Refusal::Stale);
         let modal = egui::Modal::new(egui::Id::new("speech_review")).show(ctx, |ui| {
             ui.set_width(440.0_f32.min((ctx.content_rect().width() - 48.0).max(160.0)));
-            ui.label(egui::RichText::new(tr!("speech_review.title")).font(j_ui::theme::headline()));
+            let title = tr!("speech_review.title");
+            ui.add(
+                egui::Label::new(egui::RichText::new(title).font(j_ui::theme::headline()))
+                    .truncate(),
+            )
+            .on_hover_text(title);
             ui.add_space(space::S8);
             let mut changed = false;
             egui::ScrollArea::vertical()
