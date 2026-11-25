@@ -1950,7 +1950,7 @@ fn card(
         });
     let card = shown.response.rect;
     if previous.is_some_and(|previous| previous != card) {
-        ctx.request_discard("tutorial card layout changed");
+        ctx.request_discard("tutorial_card_layout");
         click = None;
     }
     if let (Some(t), Some(side)) = (target, side) {

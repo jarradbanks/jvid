@@ -624,8 +624,7 @@ impl ExportDialog {
         if (measured - fixed_height).abs() > 0.5 {
             ui.ctx()
                 .data_mut(|data| data.insert_temp(layout_id, measured));
-            ui.ctx()
-                .request_discard("export dialog header and footer changed");
+            ui.ctx().request_discard("export_dialog_layout");
             request = None;
         }
         if modal.should_close() {
