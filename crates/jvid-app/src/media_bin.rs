@@ -12,7 +12,7 @@ use egui::{
     vec2,
 };
 use j_ui::theme::{self, icon};
-use j_ui::widgets::{Button, Dropdown, TextInput, fit_text};
+use j_ui::widgets::{Button, ButtonKind, Dropdown, TextInput, fit_text};
 use jvid_core::history::Command;
 use jvid_core::model::{AssetId, MediaAsset, Project, Text};
 use jvid_core::time::FLICKS_PER_SECOND;
@@ -366,17 +366,27 @@ impl MediaBin {
             tr!("bin.add_solid")
         };
         // 88 fits English; a longer translation widens it rather than spilling out.
-        let text_w = ui
-            .painter()
-            .layout_no_wrap(solid_label.into(), theme::body_strong(), color::ink())
-            .size()
-            .x;
-        let solid_w = (2.0 * space::S12 + text_w).ceil().max(88.0);
+        let text_width = |label: &str| {
+            let galley =
+                ui.painter()
+                    .layout_no_wrap(label.into(), theme::body_strong(), color::ink());
+            galley.size().x
+        };
+        let solid_w = (2.0 * space::S12 + text_width(solid_label))
+            .ceil()
+            .max(88.0);
         let (bar, solid_bar, rect) = bottom_bar(ui.max_rect(), solid_w);
-        let import = Button::secondary(tr!("action.import"))
-            .with_icon(icon::PLUS)
-            .width(bar.width());
-        let import = ui.put(bar, import);
+        let import_label = tr!("action.import");
+        let import_width =
+            text_width(import_label) + size::ICON + space::S8 + 2.0 * (space::button_pad() + 1.0);
+        let import = if import_width > bar.width() {
+            Button::icon(icon::PLUS, import_label).kind(ButtonKind::Secondary)
+        } else {
+            Button::secondary(import_label).with_icon(icon::PLUS)
+        };
+        let import = ui
+            .put(bar, import.width(bar.width()))
+            .on_hover_text(import_label);
         crate::app::tutorial::anchor(ui.ctx(), "media.import", import.rect);
         out.import |= import.clicked();
         let solid = Button::secondary(solid_label).width(solid_w);

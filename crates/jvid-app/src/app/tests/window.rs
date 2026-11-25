@@ -285,6 +285,36 @@ fn action_bar_queue_and_popups_fit_at_minimum_size() {
 }
 
 #[test]
+fn media_actions_fit_every_translation_at_minimum_size() {
+    if crate::test_util::isolate_locale() {
+        return;
+    }
+    for language in j_ui::i18n::LANGUAGES {
+        j_ui::i18n::set_language(language);
+        for scale in SCALES {
+            let mut h =
+                builder([960.0, 600.0], scale).build_eframe(|cc| App::new(cc, &Default::default()));
+            h.state_mut().on_welcome = false;
+            h.run();
+            let import = h
+                .get_by_role_and_label(egui::accesskit::Role::Button, tr!("action.import"))
+                .rect();
+            let solid = h
+                .get_by_role_and_label(egui::accesskit::Role::Button, tr!("bin.add_solid"))
+                .rect();
+            assert!(
+                import.right() <= solid.left(),
+                "{language} @{scale}: {import:?} / {solid:?}"
+            );
+            let bounds = h.ctx.content_rect();
+            assert!(bounds.contains_rect(import) && bounds.contains_rect(solid));
+            assert_eq!(import.height(), 24.0);
+            assert!(import.width() >= 24.0);
+        }
+    }
+}
+
+#[test]
 fn window_restore_and_native_resize_commands_follow_viewport_state() {
     let mut h = plain_harness();
     h.input_mut()
