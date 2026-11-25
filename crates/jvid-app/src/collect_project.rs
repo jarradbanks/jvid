@@ -1575,7 +1575,7 @@ mod tests {
             .with_size([300.0, 720.0])
             .build_ui_state(
                 move |ui, dialog: &mut Dialog| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         dialog.show(ui.ctx(), &pool);
                     }
                 },

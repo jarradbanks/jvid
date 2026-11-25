@@ -766,7 +766,7 @@ mod tests {
             .with_size([100.0, 60.0])
             .wgpu()
             .build_ui(move |ui| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 // A mid-grey frame, as the thumbnail frame.

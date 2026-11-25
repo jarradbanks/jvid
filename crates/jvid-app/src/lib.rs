@@ -10,6 +10,7 @@ pub(crate) mod command_palette;
 pub(crate) mod components;
 pub(crate) mod devices;
 pub(crate) mod easing;
+pub(crate) mod editor;
 pub(crate) mod effects;
 #[cfg(test)]
 pub(crate) mod empty_state_tests;
@@ -55,6 +56,15 @@ pub(crate) mod zoom;
 #[cfg(test)]
 pub(crate) mod test_util {
     use egui_kittest::kittest::Queryable;
+
+    pub(crate) fn install_theme(ui: &egui::Ui, fresh: &mut bool) -> bool {
+        if !std::mem::take(fresh) {
+            return false;
+        }
+        crate::editor::install(ui.ctx());
+        ui.ctx().request_repaint();
+        true
+    }
 
     /// Materialize the dependency's embedded fonts for tests that need real file paths.
     pub fn font_file(name: &str) -> std::path::PathBuf {

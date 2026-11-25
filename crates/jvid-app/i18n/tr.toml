@@ -1360,3 +1360,9 @@ unavailable = "Burada düzenleme kullanılamıyor"
 
 [debug]
 audio_disabled = "Hata ayıklama oturumlarında ses aygıtları devre dışıdır."
+
+[window]
+close = "Kapat"
+minimize = "Simge Durumuna Küçült"
+maximize = "Ekranı Kapla"
+restore = "Geri Yükle"

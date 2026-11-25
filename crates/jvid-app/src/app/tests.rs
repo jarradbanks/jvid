@@ -25,6 +25,7 @@ mod timeline_tools;
 mod tutorials;
 mod ui_polish;
 mod updates;
+mod window;
 mod workflow_integration;
 
 const SIZES: [[f32; 2]; 2] = [[1280.0, 720.0], [1920.0, 1080.0]];
@@ -1290,6 +1291,8 @@ fn file_menu_saves_exports_and_shows_keymap_shortcuts() {
     h.run();
     h.get_by_label("File").click();
     h.run();
+    h.get_by_label("Export Media Ctrl+M").scroll_to_me();
+    h.run();
     h.get_by_label("Export Media Ctrl+M").click();
     h.run();
     assert!(h.query_by_label("Add to Queue").is_some());
@@ -2552,9 +2555,17 @@ fn audit_433_close_cancel_finalizes_clean_armed_take_and_keeps_one_undo_edit() {
 fn audit_433_window_close_finalizes_before_offering_save() {
     let (app, dir, wav, start) = recording_app("window-close", true);
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
+    h.run_steps(2);
+    let close = h.get_by_label("Close").rect().center();
+    window::pointer_click(&mut h, close);
+    assert!(
+        h.output().viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .contains(&ViewportCommand::Close)
+    );
     h.input_mut()
         .viewports
         .entry(egui::ViewportId::ROOT)
@@ -2744,7 +2755,7 @@ fn audit_437_open_with_reused_ids_clears_selection_clipboard_and_source() {
     let before = app.history.project().clone();
     app.on_welcome = false;
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
     h.run_steps(2);

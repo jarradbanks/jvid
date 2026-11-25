@@ -1385,3 +1385,9 @@ unavailable = "Edycja jest tutaj niedostępna"
 
 [debug]
 audio_disabled = "Urządzenia audio są wyłączone podczas sesji debugowania."
+
+[window]
+close = "Zamknij"
+minimize = "Minimalizuj"
+maximize = "Maksymalizuj"
+restore = "Przywróć"

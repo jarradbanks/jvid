@@ -1369,3 +1369,9 @@ unavailable = "L’edició no està disponible aquí"
 
 [debug]
 audio_disabled = "Els dispositius d’àudio estan desactivats durant les sessions de depuració."
+
+[window]
+close = "Tanca"
+minimize = "Minimitza"
+maximize = "Maximitza"
+restore = "Restaura"

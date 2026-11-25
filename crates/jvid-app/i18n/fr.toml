@@ -1380,3 +1380,9 @@ unavailable = "Modification indisponible ici"
 
 [debug]
 audio_disabled = "Les périphériques audio sont désactivés pendant les sessions de débogage."
+
+[window]
+close = "Fermer"
+minimize = "Réduire"
+maximize = "Agrandir"
+restore = "Restaurer"

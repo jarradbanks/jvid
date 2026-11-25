@@ -2,9 +2,9 @@
 //! panel toolbar, and right-click menus on clips and empty lane space. Every one runs
 //! [`Timeline::action`], the code its shortcut runs, so it undoes the same way.
 
+use crate::editor::tokens::{color, size, space};
 use egui::{Rect, Ui, Vec2, pos2};
 use j_ui::theme::icon;
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{Button, State};
 use jvid_core::model::{ClipId, Project, Sequence};
 
@@ -181,20 +181,29 @@ impl Timeline {
         project: &Project,
         clip: ClipId,
     ) -> Option<jvid_core::history::Command> {
-        let (track, c) = seq.clip(clip).expect("clicked clip");
-        if seq.track(track).is_some_and(|t| t.subtitles)
-            && ui.button(tr!("action.export_subtitles")).clicked()
-        {
-            self.export_subtitles = true;
-        }
-        self.items(ui, seq, keymap, CLIP);
-        ui.separator();
-        let edit = crate::framing::menu(ui, project, Some(clip), self.playhead());
-        ui.separator();
-        if ui.button(tr!("timeline.reveal_in_bin")).clicked() {
-            self.reveal = Some(c.asset);
-        }
-        edit
+        let height = (ui.ctx().content_rect().height() - space::S16).max(1.0);
+        egui::ScrollArea::vertical()
+            .max_height(height)
+            .show(ui, |ui| {
+                crate::editor::dock(ui, |ui| {
+                    ui.spacing_mut().item_spacing.y = 0.0;
+                    let (track, c) = seq.clip(clip).expect("clicked clip");
+                    if seq.track(track).is_some_and(|t| t.subtitles)
+                        && ui.button(tr!("action.export_subtitles")).clicked()
+                    {
+                        self.export_subtitles = true;
+                    }
+                    self.items(ui, seq, keymap, CLIP);
+                    ui.separator();
+                    let edit = crate::framing::menu(ui, project, Some(clip), self.playhead());
+                    ui.separator();
+                    if ui.button(tr!("timeline.reveal_in_bin")).clicked() {
+                        self.reveal = Some(c.asset);
+                    }
+                    edit
+                })
+            })
+            .inner
     }
 
     /// Right-click on empty lane space; the caller has picked the gap under it, if any.
@@ -486,6 +495,8 @@ mod tests {
         }
         h.get_by_label("Fit to Frame");
         h.get_by_label("Fill Frame");
+        h.get_by_label("Stretch to Fit").scroll_to_me();
+        h.run();
         h.get_by_label("Stretch to Fit").click();
         h.run();
         h.run();

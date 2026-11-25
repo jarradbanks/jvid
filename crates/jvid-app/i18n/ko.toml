@@ -1359,3 +1359,9 @@ unavailable = "여기서는 편집할 수 없습니다"
 
 [debug]
 audio_disabled = "디버그 세션에서는 오디오 장치가 비활성화됩니다."
+
+[window]
+close = "닫기"
+minimize = "최소화"
+maximize = "최대화"
+restore = "복원"

@@ -231,7 +231,7 @@ mod tests {
             .with_size([1280.0, 720.0])
             .build_ui_state(
                 move |ui, d: &mut SettingsDialog| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         d.show(ui, &project);
                     }
                 },

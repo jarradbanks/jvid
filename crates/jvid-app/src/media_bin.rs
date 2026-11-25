@@ -5,13 +5,13 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::editor::panel::Panel;
+use crate::editor::tokens::{color, radius, size, space};
 use egui::{
     Align2, CornerRadius, Key, Rect, Sense, StrokeKind, TextureHandle, Ui, UiBuilder, Vec2, pos2,
     vec2,
 };
-use j_ui::panel::Panel;
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, radius, size, space};
 use j_ui::widgets::{Button, Dropdown, TextInput, fit_text};
 use jvid_core::history::Command;
 use jvid_core::model::{AssetId, MediaAsset, Project, Text};
@@ -1928,7 +1928,7 @@ mod tests {
             .wgpu()
             .build_ui_state(
                 move |ui, (bin, project): &mut (MediaBin, Project)| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         bin.show(ui, project, false, false, &HashSet::new());
                     }
                 },

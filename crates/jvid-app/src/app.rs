@@ -4,12 +4,12 @@ use std::borrow::Cow;
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
+use crate::editor::panel::Panel;
+use crate::editor::tokens::{color, size, space};
 use egui::{Align, Align2, Frame, Layout, Margin, Stroke, Ui, UiBuilder, ViewportCommand, vec2};
 use egui_dock::{DockArea, DockState, NodeIndex, TabViewer};
 use j_ui::dialog::Dialog;
-use j_ui::panel::Panel;
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{Button, ButtonKind, State};
 use jvid_core::history::{Command, History};
 use jvid_core::model::{AssetId, MAX_NEST_DEPTH, ModelError, Project, ProjectSettings, TrackKind};
@@ -37,6 +37,7 @@ mod reel;
 mod tests;
 mod text_tools;
 pub(crate) mod tutorial;
+mod window;
 
 #[cfg(test)]
 const DOCK_KEY: &str = "dock";
@@ -171,6 +172,7 @@ pub fn run(settings: jvid_core::settings::Settings) -> eframe::Result {
         viewport: egui::ViewportBuilder::default()
             .with_title(verbatim("jvid"))
             .with_app_id("jvid")
+            .with_decorations(false)
             .with_icon(app_icon())
             .with_inner_size([1280.0, 720.0])
             .with_min_inner_size([960.0, 600.0]),
@@ -320,7 +322,7 @@ const TOAST_SECS: f64 = 6.0;
 
 impl App {
     pub fn new(cc: &eframe::CreationContext<'_>, settings: &jvid_core::settings::Settings) -> Self {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         cc.egui_ctx.add_plugin(tutorial::Blocker);
         jvid_media::hwdec::set_enabled(settings.hardware_decode);
         let mut app = Self::restore(cc.storage);
@@ -571,33 +573,118 @@ impl App {
     }
 
     fn app_bar(&mut self, ui: &mut Ui) {
-        let rect = ui.max_rect();
-        tutorial::anchor(ui.ctx(), "appbar", rect);
+        let bar = ui.max_rect().shrink2(vec2(space::S12, 0.0));
+        if self.on_welcome {
+            let right = ui
+                .scope_builder(
+                    UiBuilder::new()
+                        .max_rect(bar)
+                        .layout(Layout::right_to_left(Align::Center)),
+                    |ui| {
+                        window::buttons(ui);
+                        ui.cursor().right()
+                    },
+                )
+                .inner;
+            window::drag_area(ui, "welcome_drag", bar.with_max_x(right));
+            return;
+        }
+        tutorial::anchor(ui.ctx(), "appbar", bar);
         let logo = ui.painter().text(
-            rect.left_center() + vec2(space::GUTTER + space::INSET, 0.0),
+            bar.left_center(),
             Align2::LEFT_CENTER,
             verbatim("jvid"),
             theme::title(),
             color::ink(),
         );
+        window::drag_area(ui, "brand_drag", bar.with_max_x(logo.right()));
         let file = self.file_menu(ui, logo.right() + space::S12);
         let edit = self.edit_menu(ui, file + space::S4);
         let timeline = self.timeline_menu(ui, edit + space::S4);
-        self.help_menu(ui, timeline + space::S4);
+        let left = self.help_menu(ui, timeline + space::S4);
+        let right = ui
+            .scope_builder(
+                UiBuilder::new()
+                    .max_rect(bar)
+                    .layout(Layout::right_to_left(Align::Center)),
+                |ui| {
+                    window::buttons(ui);
+                    ui.add_space(space::S12);
+                    ui.spacing_mut().item_spacing.x = space::S8;
+                    self.export_button(ui);
+                    ui.spacing_mut().item_spacing.x = space::S4;
+                    let live = |on: bool| if on { State::Live } else { State::Disabled };
+                    let redo = Button::icon(icon::REDO, tr!("action.redo"))
+                        .state(live(self.history.can_redo()));
+                    if ui.add(redo).clicked() {
+                        self.run_action("redo", true);
+                    }
+                    let undo = Button::icon(icon::UNDO, tr!("action.undo"))
+                        .state(live(self.history.can_undo()));
+                    if ui.add(undo).clicked() {
+                        self.run_action("undo", true);
+                    }
+                    ui.cursor().right()
+                },
+            )
+            .inner;
+        let pad = space::S12;
+        let dirty = self.history.is_dirty();
+        let dirty_width = if dirty { space::S12 } else { 0.0 };
+        let max_width = right - left - 4.0 * pad - dirty_width;
+        if max_width < j_ui::tokens::size::CONTROL {
+            window::drag_area(ui, "app_bar_drag", bar.with_min_x(left).with_max_x(right));
+            return;
+        }
 
         let name = self.name();
-        let text_w = ui
-            .painter()
-            .layout_no_wrap(name.clone(), theme::body_strong(), color::ink())
-            .size()
-            .x;
-        let w = (2.0 * space::S12 + text_w).ceil();
-        let menu = egui::Rect::from_center_size(rect.center(), vec2(w, size::CONTROL));
-        let r = ui
-            .put(menu, Button::ghost(&name))
-            .on_hover_text(tr!("menu.project_tooltip"));
+        let galley = j_ui::widgets::fit_text(
+            ui,
+            &name,
+            theme::body_strong(),
+            color::ink(),
+            (max_width - 2.0 * pad).min(240.0),
+        );
+        let width = galley.size().x + 2.0 * pad;
+        let x = bar.center().x.clamp(
+            left + pad + width / 2.0,
+            right - pad - dirty_width - width / 2.0,
+        );
+        let rect = egui::Rect::from_center_size(
+            egui::pos2(x, bar.center().y),
+            vec2(width, j_ui::tokens::size::CONTROL),
+        );
+        window::drag_area(
+            ui,
+            "project_left_drag",
+            bar.with_min_x(left).with_max_x(rect.left()),
+        );
+        window::drag_area(
+            ui,
+            "project_right_drag",
+            bar.with_min_x(rect.right() + dirty_width).with_max_x(right),
+        );
+        let button = ui.put(rect, Button::icon("", &name).width(width));
+        let button = if galley.elided {
+            button.on_hover_text(&name)
+        } else {
+            button.on_hover_text(tr!("menu.project_tooltip"))
+        };
+        ui.painter()
+            .galley(rect.center() - galley.size() / 2.0, galley, color::ink());
+        self.project_menu(ui, &button);
+        if dirty {
+            ui.painter().circle_filled(
+                rect.right_center() + vec2(space::S4, 0.0),
+                2.0,
+                color::ink_2(),
+            );
+        }
+    }
+
+    fn project_menu(&mut self, ui: &Ui, button: &egui::Response) {
         let mut action = None;
-        egui::Popup::menu(&r).show(|ui| {
+        egui::Popup::menu(button).show(|ui| {
             for (a, label) in [
                 (FileAction::New, tr!("menu.new_project")),
                 (FileAction::Open, tr!("menu.open")),
@@ -611,33 +698,10 @@ impl App {
                 }
             }
         });
-        if self.history.is_dirty() {
-            let dot = menu.right_center() + vec2(space::S4, 0.0);
-            ui.painter()
-                .text(dot, Align2::LEFT_CENTER, "•", theme::body(), color::ink_2());
+        if let Some(action) = action {
+            self.file_action(action);
+            ui.ctx().request_repaint();
         }
-        if let Some(a) = action {
-            self.file_action(a);
-        }
-
-        let right = rect.shrink2(vec2(space::GUTTER + space::S8, 0.0));
-        let rtl = Layout::right_to_left(Align::Center);
-        ui.scope_builder(UiBuilder::new().max_rect(right).layout(rtl), |ui| {
-            ui.spacing_mut().item_spacing.x = space::S8;
-            self.export_button(ui);
-            ui.spacing_mut().item_spacing.x = space::S4;
-            let live = |on: bool| if on { State::Live } else { State::Disabled };
-            let redo =
-                Button::icon(icon::REDO, tr!("action.redo")).state(live(self.history.can_redo()));
-            if ui.add(redo).clicked() {
-                self.run_action("redo", true);
-            }
-            let undo =
-                Button::icon(icon::UNDO, tr!("action.undo")).state(live(self.history.can_undo()));
-            if ui.add(undo).clicked() {
-                self.run_action("undo", true);
-            }
-        });
     }
 
     /// The File menu, its left edge at `left`: each row runs its keymap action.
@@ -648,40 +712,47 @@ impl App {
         let mut recent = None;
         let mut reframe = None;
         egui::Popup::menu(&button).show(|ui| {
-            for &id in menus::FILE {
-                match id {
-                    "" => {
-                        ui.separator();
-                    }
-                    "recent" => {
-                        ui.add_enabled_ui(!self.welcome.recent.is_empty(), |ui| {
-                            ui.menu_button(tr!("menu.open_recent"), |ui| {
-                                for r in &self.welcome.recent {
-                                    let name = r.path.file_stem().unwrap_or_default();
-                                    let b = ui.button(name.to_string_lossy());
-                                    if b.on_hover_text(r.path.display().to_string()).clicked() {
-                                        recent = Some(r.path.clone());
+            let height = (ui.ctx().content_rect().height() - space::S16).max(1.0);
+            egui::ScrollArea::vertical()
+                .max_height(height)
+                .show(ui, |ui| {
+                    for &id in menus::FILE {
+                        match id {
+                            "" => {
+                                ui.separator();
+                            }
+                            "recent" => {
+                                ui.add_enabled_ui(!self.welcome.recent.is_empty(), |ui| {
+                                    ui.menu_button(tr!("menu.open_recent"), |ui| {
+                                        for r in &self.welcome.recent {
+                                            let name = r.path.file_stem().unwrap_or_default();
+                                            let b = ui.button(name.to_string_lossy());
+                                            if b.on_hover_text(r.path.display().to_string())
+                                                .clicked()
+                                            {
+                                                recent = Some(r.path.clone());
+                                            }
+                                        }
+                                    });
+                                });
+                            }
+                            "reframe" => {
+                                ui.menu_button(tr!("menu.reframe"), |ui| {
+                                    for (label, aspect) in REFRAME {
+                                        if ui.button(label).clicked() {
+                                            reframe = Some(aspect);
+                                        }
                                     }
-                                }
-                            });
-                        });
-                    }
-                    "reframe" => {
-                        ui.menu_button(tr!("menu.reframe"), |ui| {
-                            for (label, aspect) in REFRAME {
-                                if ui.button(label).clicked() {
-                                    reframe = Some(aspect);
+                                });
+                            }
+                            _ => {
+                                if self.action_menu_item(ui, id) {
+                                    picked = Some(id);
                                 }
                             }
-                        });
-                    }
-                    _ => {
-                        if self.action_menu_item(ui, id) {
-                            picked = Some(id);
                         }
                     }
-                }
-            }
+                });
         });
         if let Some(path) = recent {
             self.discard_then(Then::Recent(path));
@@ -706,7 +777,8 @@ impl App {
         tutorial::anchor(ui.ctx(), "menu.edit", button.rect);
         let mut picked = None;
         egui::Popup::menu(&button).show(|ui| {
-            let height = (ui.ctx().content_rect().height() - j_ui::tokens::space::S16).max(1.0);
+            let height =
+                (ui.ctx().content_rect().height() - crate::editor::tokens::space::S16).max(1.0);
             egui::ScrollArea::vertical()
                 .max_height(height)
                 .show(ui, |ui| {
@@ -879,7 +951,7 @@ impl App {
     }
 
     /// The Help menu, its left edge at `left`.
-    fn help_menu(&mut self, ui: &mut Ui, left: f32) {
+    fn help_menu(&mut self, ui: &mut Ui, left: f32) -> f32 {
         let button = menu_button(ui, tr!("menu.help"), left);
         egui::Popup::menu(&button).show(|ui| {
             self.tutorials_menu(ui);
@@ -893,6 +965,7 @@ impl App {
                 self.prompts.push(Prompt::About);
             }
         });
+        button.rect.right()
     }
 
     fn file_action(&mut self, action: FileAction) {
@@ -2247,6 +2320,12 @@ impl App {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
 
+        egui::Panel::top("app_bar")
+            .exact_size(size::APP_BAR)
+            .frame(Frame::NONE.fill(color::ground()))
+            .show_separator_line(false)
+            .show(ui, |ui| self.app_bar(ui));
+
         if self.on_welcome {
             if let Some(a) = self.welcome.show(ui) {
                 self.welcome_action(a);
@@ -2259,12 +2338,6 @@ impl App {
         if self.welcome.tour {
             self.tour_offered();
         }
-
-        egui::Panel::top("app_bar")
-            .exact_size(size::APP_BAR)
-            .frame(Frame::NONE.fill(color::ground()))
-            .show_separator_line(false)
-            .show(ui, |ui| self.app_bar(ui));
 
         let gutter = space::GUTTER as i8;
         let frame = Frame::NONE.fill(color::ground()).inner_margin(Margin {
@@ -2279,6 +2352,18 @@ impl App {
         // Before the dock, so the Effects tab and Add Effect menu draw this frame's thumbnails.
         crate::effects::draw_thumbs(&ctx, &self.preview, self.bin.tab == 1);
         egui::CentralPanel::default().frame(frame).show(ui, |ui| {
+            let (
+                import,
+                command,
+                gesture,
+                text_clip,
+                relink,
+                open,
+                queue,
+                transcript,
+                highlights,
+                tab_rects,
+            ) = crate::editor::dock(ui, |ui| {
             let focused = self.dock.find_active_focused().map(|(_, t)| *t);
             let titles = dock_titles(ui, &self.dock);
             let active_tabs: HashSet<_> = self
@@ -2346,18 +2431,7 @@ impl App {
                 .show_leaf_close_all_buttons(false)
                 .show_leaf_collapse_buttons(false)
                 .show_inside(ui, &mut viewer);
-            let (
-                import,
-                command,
-                gesture,
-                text_clip,
-                relink,
-                open,
-                queue,
-                transcript,
-                highlights,
-                tab_rects,
-            ) = (
+(
                 viewer.import_clicked,
                 viewer.command,
                 viewer.gesture,
@@ -2368,7 +2442,8 @@ impl App {
                 viewer.transcript_out,
                 viewer.highlight_out,
                 viewer.tab_rects,
-            );
+            )
+            });
             paint_dock_frames(ui, &self.dock);
             if !self.workspaces.is_maximized() {
                 dock_bottom_target(ui, &mut self.dock);
@@ -2655,6 +2730,7 @@ impl eframe::App for App {
         subsecond::call(|| self.frame(ui, frame));
         #[cfg(not(all(debug_assertions, feature = "hot-reload")))]
         self.frame(ui, frame);
+        window::resize(ui);
     }
 
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -2719,10 +2795,10 @@ fn menu_button(ui: &mut Ui, name: &str, left: f32) -> egui::Response {
         .layout_no_wrap(name.into(), theme::body_strong(), color::ink())
         .size()
         .x;
-    let w = (2.0 * space::S12 + text_w).ceil();
+    let w = (2.0 * (space::button_pad() + 1.0) + text_w).ceil();
     let at = egui::Rect::from_min_size(
-        egui::pos2(left, r.center().y - size::CONTROL / 2.0),
-        vec2(w, size::CONTROL),
+        egui::pos2(left, r.center().y - j_ui::tokens::size::CONTROL / 2.0),
+        vec2(w, j_ui::tokens::size::CONTROL),
     );
     ui.put(at, Button::ghost(name))
 }
@@ -2782,10 +2858,14 @@ fn dock_bottom_target(ui: &Ui, dock: &mut DockState<Tab>) {
             );
             painter.rect_filled(preview, 0.0, color::light_blue().gamma_multiply(0.3));
         }
-        painter.rect_filled(target, j_ui::tokens::radius::CONTROL, color::raised());
+        painter.rect_filled(
+            target,
+            crate::editor::tokens::radius::CONTROL,
+            color::raised(),
+        );
         painter.rect_stroke(
             target,
-            j_ui::tokens::radius::CONTROL,
+            crate::editor::tokens::radius::CONTROL,
             Stroke::new(1.0, color::light_blue()),
             egui::StrokeKind::Inside,
         );
@@ -2840,8 +2920,8 @@ fn dock_style(egui_style: &egui::Style) -> egui_dock::Style {
     s.tab_bar.inner_margin = Margin::same(space::S4 as i8);
     s.tab_bar.bg_fill = color::panel();
     s.tab_bar.corner_radius = egui::CornerRadius {
-        nw: j_ui::tokens::radius::PANEL,
-        ne: j_ui::tokens::radius::PANEL,
+        nw: crate::editor::tokens::radius::PANEL,
+        ne: crate::editor::tokens::radius::PANEL,
         ..Default::default()
     };
     s.tab_bar.hline_color = egui::Color32::TRANSPARENT;
@@ -2872,7 +2952,7 @@ fn dock_style(egui_style: &egui::Style) -> egui_dock::Style {
         state.text_color = ink;
         state.bg_fill = fill;
         state.outline_color = egui::Color32::TRANSPARENT;
-        state.corner_radius = egui::CornerRadius::same(j_ui::tokens::radius::CONTROL);
+        state.corner_radius = egui::CornerRadius::same(crate::editor::tokens::radius::CONTROL);
     }
     s.buttons.close_tab_color = color::ink_2();
     s.buttons.close_tab_active_color = color::ink();
@@ -2907,7 +2987,7 @@ fn paint_dock_frames(ui: &Ui, dock: &DockState<Tab>) {
         };
         ui.painter().rect_stroke(
             rect,
-            j_ui::tokens::radius::PANEL,
+            crate::editor::tokens::radius::PANEL,
             theme::hairline(ui.ctx(), ink),
             egui::StrokeKind::Inside,
         );
@@ -3052,8 +3132,8 @@ impl TabViewer for Viewer<'_> {
         ui.painter().rect_filled(
             rect,
             egui::CornerRadius {
-                sw: j_ui::tokens::radius::PANEL,
-                se: j_ui::tokens::radius::PANEL,
+                sw: crate::editor::tokens::radius::PANEL,
+                se: crate::editor::tokens::radius::PANEL,
                 ..Default::default()
             },
             color::panel(),
@@ -3245,7 +3325,7 @@ impl TabViewer for Viewer<'_> {
                 tutorial::ghost(ui, frame, self.project.settings().width);
                 // With room for the handles just outside the frame.
                 let view = frame
-                    .expand(j_ui::tokens::space::S12)
+                    .expand(crate::editor::tokens::space::S12)
                     .intersect(ui.clip_rect());
                 tutorial::anchor(ui.ctx(), "preview.frame", view);
                 if let Some((id, at)) =
@@ -3330,7 +3410,7 @@ fn drop_overlay(ctx: &egui::Context) {
         egui::Id::new("drop"),
     ));
     let rect = ctx.content_rect().shrink(space::GUTTER);
-    let corner = egui::CornerRadius::same(j_ui::tokens::radius::PANEL);
+    let corner = egui::CornerRadius::same(crate::editor::tokens::radius::PANEL);
     painter.rect_filled(rect, corner, color::blue().gamma_multiply(0.08));
     painter.rect_stroke(
         rect,

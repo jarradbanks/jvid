@@ -257,7 +257,13 @@ impl ExportDialog {
         let pad = (seconds(self.before), seconds(self.after));
         let mut request = None;
         // 16px clear of the window above and below.
-        let max_body = ui.ctx().content_rect().height() - space::S32 - HEAD - FOOT;
+        let layout_id = egui::Id::new("export_dialog_fixed_height");
+        let fixed_height = ui
+            .ctx()
+            .data(|data| data.get_temp::<f32>(layout_id))
+            .unwrap_or(HEAD + FOOT);
+        let max_body = ui.ctx().content_rect().height() - space::S32 - fixed_height;
+        let mut body_height = 0.0;
         let modal = egui::Modal::new(egui::Id::new("export_dialog"))
             .frame(
                 egui::Frame::popup(ui.style())
@@ -283,7 +289,7 @@ impl ExportDialog {
                     top: 0,
                     bottom: 4,
                 };
-                egui::ScrollArea::vertical()
+                let scroll = egui::ScrollArea::vertical()
                     .max_height(max_body.max(120.0))
                     .auto_shrink([false, true])
                     .show(ui, |ui| {
@@ -521,6 +527,8 @@ impl ExportDialog {
                         });
                     });
 
+                body_height = scroll.inner_rect.height();
+
                 rule(ui);
                 let foot = Margin {
                     left: 16,
@@ -612,6 +620,14 @@ impl ExportDialog {
                 });
             });
         crate::app::tutorial::anchor(ui.ctx(), "export.dialog", modal.response.rect);
+        let measured = modal.response.rect.height() - body_height;
+        if (measured - fixed_height).abs() > 0.5 {
+            ui.ctx()
+                .data_mut(|data| data.insert_temp(layout_id, measured));
+            ui.ctx()
+                .request_discard("export dialog header and footer changed");
+            request = None;
+        }
         if modal.should_close() {
             self.range = None;
         }
@@ -1267,7 +1283,7 @@ mod tests {
             .with_size([960.0, 600.0])
             .build_ui_state(
                 move |ui, d: &mut ExportDialog| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         d.show(ui, &project, &HashSet::new());
                     }
                 },

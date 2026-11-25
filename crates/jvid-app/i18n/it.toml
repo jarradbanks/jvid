@@ -1369,3 +1369,9 @@ unavailable = "Modifica non disponibile qui"
 
 [debug]
 audio_disabled = "I dispositivi audio sono disattivati nelle sessioni di debug."
+
+[window]
+close = "Chiudi"
+minimize = "Riduci a Icona"
+maximize = "Ingrandisci"
+restore = "Ripristina"

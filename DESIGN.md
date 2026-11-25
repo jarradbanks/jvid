@@ -6,11 +6,16 @@ shared visual rules are maintained in Home, and widgets/tokens in j-ui.
 
 ## Current implementation
 
-jvid currently pins j-ui v0.2.0. Keep its compact Inter typography, tabular
-figures, 24pt controls and editor-specific layout while refining it. Lucide
-comes from j-ui’s icon font and `widgets::paint_icon`; all visible strings use
-the existing localisation catalog. A different app’s font/density is not a
-reason to restyle this editor.
+jvid pins j-ui and j-update to `0989e9b67a38a611f584a4ad3edc7de7591f1248`,
+the suite's Soft revision. Inter and tabular figures remain throughout. The
+40pt action bar, Welcome, Preferences and application dialogs use Soft controls
+(14pt body text, 36pt controls; 28pt window buttons). The editing dock scopes
+the library's compact presentation to 12pt text and 24pt controls, retaining
+32pt headers, 4pt gutters, 12pt insets and pill view selectors in `editor`.
+The app owns this geometry because the pinned shared panel uses underlined tabs.
+Lucide comes from j-ui's icon font and `widgets::paint_icon`, with a local
+Lucide subset for minimize, maximize and restore. All visible strings use
+the existing localisation catalog.
 
 ## Overview
 
@@ -18,7 +23,7 @@ reason to restyle this editor.
 
 jvid is a quiet frame around the footage. It has the standard pro-editor layout and conventions, with a calm, precise finish: neutral dark surfaces, thin borders, subtle rounded corners, clean inputs, one typeface and one blue accent. The chrome steps back so the picture is the brightest, most colourful thing on screen, and the polish shows in the details: exact alignment, consistent spacing, real hover and focus states, and numbers that don't jitter.
 
-Density is compact (12px text, 24px controls) to fit as much timeline on screen as possible. Panels sit where pro editors expect them, so an editor knows where everything is before they notice anything about the style.
+The editing dock is compact (12px text, 24px controls) to fit as much timeline on screen as possible. Panels sit where pro editors expect them, so an editor knows where everything is before they notice anything about the style.
 
 The usual scene is an evening at a desk after a gaming session, or a screen recording made beside the app, often in a dim room. So the UI is dark, the viewer is neutral black, and colour in the chrome is spent only on meaning.
 
@@ -41,14 +46,22 @@ Two looks have been tried and rejected: warm greys with an amber accent felt gen
 Every clip colour carries Ink clip names at 4.8:1 or better, and none sits close enough to the accent blue to be mistaken for selection. A new clip colour has to clear 4.5:1 against Ink.
 
 ## Theme files
-Every value above is the Dark theme. Light and High Contrast are the other built-ins, and Edit > Preferences > General picks between them and any theme files.
+The colour values above describe the Dark theme. Light and High Contrast are the other built-ins, and Edit > Preferences > General picks between them and any theme files.
 
 - **Themes folder:** `themes` in the platform config folder (`~/.config/jvid/themes` on Linux, `%APPDATA%\jvid\config\themes` on Windows). It's created on first run holding Warm Dark and Soft Light, which double as commented templates, and Preferences has an Open Themes Folder button. A file deleted from it stays deleted.
 - **Theme files:** one `.toml` per theme, named in Title Case after its file (`nord-night.toml` is Nord Night). Each line sets one token as `"#RRGGBB"`, and a token left out takes its Dark value. A misspelt key or a bad hex is an error, shown on that theme's card in Preferences. Saving the chosen file reloads it without a restart.
-- **Token keys:** `blue`, `light_blue`, `red`, `amber`, `green`, `ground`, `panel`, `raised`, `field`, `border`, `border_strong`, `ink`, `ink_2`, `ink_3`, `ink_4`. In code each is `color::<key>()`; nothing else paints chrome.
+- **Token keys:** `blue`, `blue_hover`, `blue_soft`, `light_blue`, `red`, `red_soft`,
+  `amber`, `amber_soft`, `green`, `green_soft`, `ground`, `panel`, `raised`, `field`, `border`, `border_strong`, `ink`, `ink_2`, `ink_3`, `ink_4`. In code each is `color::<key>()`; nothing else paints chrome.
 - **`ink_2` and `ink_4`:** the second and fourth steps of the ink scale. `ink_2` is Ink 2 (secondary text, labels, icons at rest). `ink_4` is Ink 4, for disabled text and icons only, so unlike `ink` and `ink_3`, which must reach 4.5:1 on `panel`, it may fall below that; keep it visibly fainter than `ink_3`. Clip colours and Viewer are fixed and aren't theme tokens.
 
 ## Layout
+
+The undecorated window keeps native drag, maximize, minimize, close and edge
+resize operations. Both Welcome and the editor show window controls. Close
+requests pass through the existing dirty-project and recording-finalization
+handler. Long project names truncate within the action bar and retain their
+full accessible name and tooltip; File and Edit menus scroll at the minimum.
+The minimum inner window size is 960×600 points at every DPI scale.
 
 Panels sit in the standard editor layout: media bin on the left, preview in the centre, inspector on the right, and the timeline across the bottom, all under a 40px app bar. Docking can rearrange them, and every rule below holds in any arrangement. Units are egui points; every edge lands on a whole physical pixel at every UI scale.
 

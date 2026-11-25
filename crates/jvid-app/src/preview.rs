@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use crate::editor::tokens::{color, size, space};
 use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, wgpu};
 use egui::{Align, Align2, Layout, Pos2, Rect, Stroke, Ui, UiBuilder, pos2, vec2};
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{Button, Checkbox, Dropdown};
 use jvid_audio::Output;
 use jvid_core::history::Command;
@@ -500,6 +500,18 @@ impl Preview {
         missing: &HashSet<PathBuf>,
         keymap: &Keymap,
     ) -> Option<Command> {
+        crate::editor::dock(ui, |ui| {
+            self.show_source_inner(ui, project, missing, keymap)
+        })
+    }
+
+    fn show_source_inner(
+        &mut self,
+        ui: &mut Ui,
+        project: &Project,
+        missing: &HashSet<PathBuf>,
+        keymap: &Keymap,
+    ) -> Option<Command> {
         self.proxy_sources(project);
         if let Some(p) = &self.player
             && project.asset(p.asset).is_none()
@@ -704,6 +716,20 @@ impl Preview {
     /// dragged clip edge, and whether it has video to decode) instead, with the transport row.
     /// Returns where the playhead moved to while playing or from a transport button.
     pub fn show_program(
+        &mut self,
+        ui: &mut Ui,
+        project: &Project,
+        playhead: Time,
+        trim: Option<(&Path, Time, bool)>,
+        offline: bool,
+        keymap: &Keymap,
+    ) -> Option<Time> {
+        crate::editor::dock(ui, |ui| {
+            self.show_program_inner(ui, project, playhead, trim, offline, keymap)
+        })
+    }
+
+    fn show_program_inner(
         &mut self,
         ui: &mut Ui,
         project: &Project,
@@ -1016,6 +1042,20 @@ impl Preview {
     /// with its flag set, the generated asset open in the Source tab.
     /// Returns a transport button's action id when one was clicked.
     fn show(
+        &mut self,
+        ui: &mut Ui,
+        source: Option<(&Path, Time, bool)>,
+        offline: bool,
+        row: Option<&SourceRow>,
+        program: Option<(&ProjectSettings, bool)>,
+        keymap: &Keymap,
+    ) -> TransportInput {
+        crate::editor::dock(ui, |ui| {
+            self.show_inner(ui, source, offline, row, program, keymap)
+        })
+    }
+
+    fn show_inner(
         &mut self,
         ui: &mut Ui,
         source: Option<(&Path, Time, bool)>,
@@ -2430,7 +2470,7 @@ mod program_tests {
 
     impl eframe::App for Program {
         fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-            if j_ui::test_support::install_theme(ui, &mut self.fresh) {
+            if crate::test_util::install_theme(ui, &mut self.fresh) {
                 return;
             }
             let project = self.history.project();
@@ -2550,13 +2590,13 @@ mod program_tests {
         for ppp in [1.0, 1.5] {
             let (centre, items) = transport_ink([1280.0, 360.0], ppp, None);
             // Current time, separator and total; 5 buttons, Record, guides, checkbox box
-            // and label, 2 dropdowns, and View Selection's glyph (two runs of ink). With
+            // and label, 2 dropdowns, and View Selection's glyph. With
             // proxies off the passive status caption has nothing to say.
-            assert_eq!(items.len(), 16, "@{ppp}x: {items:?}");
+            assert_eq!(items.len(), 15, "@{ppp}x: {items:?}");
             // While recording: Stop, its elapsed time and meter join the row.
             let take = Some((std::time::Duration::from_secs(72), 0.5));
             let (_, recording) = transport_ink([1280.0, 360.0], ppp, take);
-            assert_eq!(recording.len(), 18, "@{ppp}x: {recording:?}");
+            assert_eq!(recording.len(), 17, "@{ppp}x: {recording:?}");
             for i in items.iter().chain(&recording) {
                 assert!(
                     (i.1 - centre).abs() <= 1.0,
@@ -2667,7 +2707,7 @@ mod program_tests {
             .with_size([640.0, 360.0])
             .build_ui_state(
                 move |ui, p: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     p.show_source(ui, &project, &HashSet::new(), &Keymap::default());
@@ -2709,7 +2749,7 @@ mod program_tests {
             .with_size([640.0, 360.0])
             .build_ui_state(
                 move |ui, p: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     p.show_source(ui, &project, &HashSet::new(), &Keymap::default());
@@ -2777,7 +2817,7 @@ mod program_tests {
                 .with_size([640.0, 360.0])
                 .build_ui_state(
                     move |ui, p: &mut Preview| {
-                        if j_ui::test_support::install_theme(ui, &mut fresh) {
+                        if crate::test_util::install_theme(ui, &mut fresh) {
                             return;
                         }
                         p.show_source(ui, &project, &HashSet::new(), &Keymap::default());
@@ -2856,7 +2896,7 @@ mod program_tests {
             .with_size([640.0, 360.0])
             .build_ui_state(
                 move |ui, preview: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     preview.show_source(ui, &drawn_project, &HashSet::new(), &Keymap::default());
@@ -3017,11 +3057,11 @@ mod viewer_fit_tests {
         let mut fresh = true;
         let mut h = Harness::builder().with_size([640.0, 480.0]).build_ui_state(
             move |ui, state: &mut State| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 let source = state.active == 1;
-                j_ui::panel::Panel::tabbed(&["Program", "Source"], &mut state.active)
+                crate::editor::panel::Panel::tabbed(&["Program", "Source"], &mut state.active)
                     .embedded(true)
                     .show(ui, |ui| {
                         if source {
@@ -3126,7 +3166,7 @@ mod viewer_fit_tests {
 
     impl eframe::App for Viewer {
         fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-            if j_ui::test_support::install_theme(ui, &mut self.fresh) {
+            if crate::test_util::install_theme(ui, &mut self.fresh) {
                 return;
             }
             self.key = view_id(ui);
@@ -3600,7 +3640,7 @@ mod audit_transport_tests {
             .with_pixels_per_point(scale)
             .build_ui_state(
                 move |ui, s: &mut RowState| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     s.bounds = ui.max_rect();
@@ -3906,7 +3946,7 @@ mod audit_transport_tests {
             .send((path, Time(0), Err("stale decode".into())))
             .unwrap();
         let ctx = egui::Context::default();
-        theme::install(&ctx);
+        crate::editor::install(&ctx);
         let mut frame_output = ctx.run_ui(Default::default(), |ui| {
             preview.show_source(ui, history.project(), &HashSet::new(), &Keymap::default());
         });
@@ -4069,7 +4109,7 @@ mod status_summary_tests {
             .with_size([480.0, 540.0])
             .build_ui_state(
                 move |ui, preview: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     preview.status_label(ui, true);
@@ -4160,7 +4200,7 @@ mod status_summary_tests {
             .with_size([480.0, 540.0])
             .build_ui_state(
                 move |ui, preview: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     preview.status_label(ui, true);

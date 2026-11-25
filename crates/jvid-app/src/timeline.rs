@@ -13,12 +13,12 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::editor::tokens::{color, radius, size, space};
 use egui::{
     Align2, Color32, CornerRadius, CursorIcon, FontId, Key, Pos2, Rect, Sense, Stroke,
     TextureHandle, Ui, pos2, vec2,
 };
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, radius, size, space};
 use j_ui::widgets::{Button, Slider, TextInput};
 use jvid_core::history::{Command, GestureKey, History};
 use jvid_core::model::{
@@ -1039,6 +1039,16 @@ impl Timeline {
     }
 
     pub fn show(
+        &mut self,
+        ui: &mut Ui,
+        project: &Project,
+        missing: &HashSet<PathBuf>,
+        keymap: &Keymap,
+    ) -> Option<Edit> {
+        crate::editor::dock(ui, |ui| self.show_inner(ui, project, missing, keymap))
+    }
+
+    fn show_inner(
         &mut self,
         ui: &mut Ui,
         project: &Project,
@@ -3023,7 +3033,7 @@ mod tests {
                 .with_pixels_per_point(scale)
                 .build_ui_state(
                     move |ui, timeline: &mut Timeline| {
-                        if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                        if !crate::test_util::install_theme(ui, &mut fresh) {
                             timeline.show_with_tools(
                                 ui,
                                 &project,
@@ -3612,7 +3622,7 @@ mod tests {
             .wgpu()
             .build_ui_state(
                 move |ui, (t, h): &mut (Timeline, History)| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         ui.painter().rect_filled(ui.max_rect(), 0.0, color::panel());
                         let edit = t.show(ui, h.project(), &HashSet::new(), &Keymap::default());
                         match edit {
@@ -4723,7 +4733,7 @@ mod tests {
                 .wgpu()
                 .build_ui_state(
                     move |ui, (b, t, h): &mut (MediaBin, Timeline, History)| {
-                        if j_ui::test_support::install_theme(ui, &mut fresh) {
+                        if crate::test_util::install_theme(ui, &mut fresh) {
                             return;
                         }
                         let r = ui.max_rect();
@@ -4782,7 +4792,7 @@ mod tests {
     fn five_hundred_clips_fit_a_frame() {
         let p = project(500);
         let ctx = egui::Context::default();
-        j_ui::theme::install(&ctx);
+        crate::editor::install(&ctx);
         // 20pt clips, so a 1920pt-wide panel shows about 175 of them across both tracks.
         let mut t = Timeline {
             zoom: 10.0,
@@ -4974,7 +4984,7 @@ mod audit_b04_tests {
             .with_step_dt(0.1)
             .build_ui_state(
                 move |ui, (t, h): &mut (Timeline, History)| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         if let Some((c, key)) =
                             t.show(ui, h.project(), &HashSet::new(), &Keymap::default())
                         {

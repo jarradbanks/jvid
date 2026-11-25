@@ -2593,14 +2593,15 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 
 [[package]]
 name = "j-ui"
-version = "0.2.0"
-source = "git+https://github.com/jarradbanks/j-ui?tag=v0.2.0#d0bd5c224dfa03efaf8e3a7b3c49657396231bf4"
+version = "0.4.0"
+source = "git+https://github.com/jarradbanks/j-ui?rev=0989e9b67a38a611f584a4ad3edc7de7591f1248#0989e9b67a38a611f584a4ad3edc7de7591f1248"
 dependencies = [
  "egui",
  "j-update",
  "serde",
  "sys-locale",
  "toml",
+ "windows 0.62.2",
 ]
 
 [[package]]
@@ -2618,8 +2619,8 @@ dependencies = [
 
 [[package]]
 name = "j-update"
-version = "0.2.0"
-source = "git+https://github.com/jarradbanks/j-ui?tag=v0.2.0#d0bd5c224dfa03efaf8e3a7b3c49657396231bf4"
+version = "0.4.0"
+source = "git+https://github.com/jarradbanks/j-ui?rev=0989e9b67a38a611f584a4ad3edc7de7591f1248#0989e9b67a38a611f584a4ad3edc7de7591f1248"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",

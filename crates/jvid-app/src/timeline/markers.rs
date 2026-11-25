@@ -4,12 +4,12 @@
 //! ruler; click one to seek, drag it to move (or a range's end to resize), right-click to edit
 //! its name, color and note.
 
+use crate::editor::tokens::{color, size, space};
 use egui::{
     Align, Color32, CursorIcon, Id, Label, Layout, Rect, RichText, Sense, Shape, Stroke, Ui, pos2,
     vec2,
 };
 use j_ui::themes::DARK;
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{Button, Swatches, TextInput};
 use jvid_core::history::Command;
 use jvid_core::model::{Marker, Sequence};
@@ -636,7 +636,7 @@ mod tests {
         h.state_mut().1.apply(c).unwrap();
         h.run();
         // The flag in the Markers lane, past the 8pt margin and the headers.
-        let left = 8.0 + j_ui::tokens::size::TRACK_HEADER;
+        let left = 8.0 + crate::editor::tokens::size::TRACK_HEADER;
         let at = pos2(h.state().0.view(left).x(Time(S)), 8.0 + LANE / 2.0);
         h.hover_at(at);
         h.run();

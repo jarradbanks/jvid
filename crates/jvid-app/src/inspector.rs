@@ -2,13 +2,13 @@
 
 use std::collections::{BTreeMap, HashSet};
 
+use crate::editor::ToolButton;
+use crate::editor::tokens::{color, size, space};
 use egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{
     Button, Checkbox, ColorField, ColorWheel, CurveEditor, CurveNeutral, DragField, Dropdown,
-    KeyButton, Keyed, MenuRow, SectionHeader, Segmented, Slider, State, TextInput, fit_text,
-    paint_fit,
+    Keyed, MenuRow, SectionHeader, Segmented, Slider, State, TextInput, fit_text, paint_fit,
 };
 use jvid_core::curve::Kind as CurveKind;
 use jvid_core::history::{Command, GestureKey};
@@ -799,6 +799,15 @@ pub fn choose(ctx: &egui::Context, pane: Pane) {
 
 /// Tab `pane` of `sel` at playhead `t`; an edit, and where to seek the playhead.
 pub fn show(
+    ui: &mut Ui,
+    sel: &Selection,
+    pane: Option<Pane>,
+    t: Time,
+) -> (Option<Edit>, Option<Time>) {
+    crate::editor::dock(ui, |ui| show_inner(ui, sel, pane, t))
+}
+
+fn show_inner(
     ui: &mut Ui,
     sel: &Selection,
     pane: Option<Pane>,
@@ -1636,17 +1645,14 @@ fn fx_head(ui: &mut Ui, head: FxHead, open: &mut bool, i: usize, n: usize) -> Op
         true => (icon::CHEVRON_DOWN, tr!("inspector.fx_collapse")),
         false => (icon::CHEVRON_RIGHT, tr!("inspector.fx_expand")),
     };
-    if ui
-        .put(left(0.0), Button::icon(glyph, name).small())
-        .clicked()
-    {
+    if ui.put(left(0.0), ToolButton::icon(glyph, name)).clicked() {
         *open = !*open;
     }
     let (glyph, name) = match head.on {
         true => (icon::EYE, tr!("inspector.fx_bypass")),
         false => (icon::EYE_OFF, tr!("inspector.fx_turn_on")),
     };
-    let eye = Button::icon(glyph, name).small().on(!head.on);
+    let eye = ToolButton::icon(glyph, name).on(!head.on);
     if ui.put(left(1.0), eye).clicked() {
         act = Some(FxAction::Bypass);
     }
@@ -1673,7 +1679,7 @@ fn fx_head(ui: &mut Ui, head: FxHead, open: &mut bool, i: usize, n: usize) -> Op
     let reset = tr!("inspector.reset_section", section = head.title);
     if head.changed
         && ui
-            .put(slot(rect, 0.0), Button::icon(icon::UNDO, &reset).small())
+            .put(slot(rect, 0.0), ToolButton::icon(icon::UNDO, &reset))
             .clicked()
     {
         act = Some(FxAction::Reset);
@@ -1681,7 +1687,7 @@ fn fx_head(ui: &mut Ui, head: FxHead, open: &mut bool, i: usize, n: usize) -> Op
     if !head.stack {
         return act;
     }
-    let more = Button::icon(icon::ELLIPSIS, tr!("inspector.more")).small();
+    let more = ToolButton::icon(icon::ELLIPSIS, tr!("inspector.more"));
     let more = ui.put(slot(rect, 1.0), more);
     egui::Popup::menu(&more).show(|ui| {
         let item = |ui: &mut Ui, label: &str, enabled| {
@@ -1787,7 +1793,7 @@ fn menu_entry(ui: &mut Ui, row: &crate::effects::Row) -> egui::Response {
     let (rect, r) = ui.allocate_exact_size(vec2(w, 40.0), Sense::click());
     r.widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Button, true, &row.name));
     if r.hovered() || r.has_focus() {
-        let corner = j_ui::tokens::radius::CONTROL;
+        let corner = crate::editor::tokens::radius::CONTROL;
         ui.painter().rect_filled(rect, corner, color::border());
     }
     let thumb = Rect::from_min_size(
@@ -2935,12 +2941,12 @@ fn slots(ui: &mut Ui, rect: Rect, tools: Tools) -> Clicks {
     let mut c = Clicks::default();
     if let Some(name) = tools.reset {
         c.reset = ui
-            .put(slot(0.0), Button::icon(icon::UNDO, name).small())
+            .put(slot(0.0), ToolButton::icon(icon::UNDO, name))
             .clicked();
     }
     c.key = tools
         .key
-        .map(|(k, name)| ui.put(slot(1.0), KeyButton::diamond(k, name)));
+        .map(|(k, name)| ui.put(slot(1.0), ToolButton::keyframe(k, name)));
     c
 }
 
@@ -3004,7 +3010,7 @@ fn prop_rows_link<R>(
             });
             let mut linked = scale_linked(ui.ctx());
             let name = tr!("inspector.link_scale");
-            let r = ui.add(Button::icon(icon::LINK, name).small().on(linked));
+            let r = ui.add(ToolButton::icon(icon::LINK, name).on(linked));
             let hint = if linked {
                 tr!("inspector.scale_linked_hint")
             } else {
@@ -4559,7 +4565,7 @@ mod tests {
         let builder = if render { builder.wgpu() } else { builder };
         let mut harness = builder.build_ui_state(
             move |ui, h: &mut History| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 ui.painter().rect_filled(ui.max_rect(), 0.0, color::panel());
@@ -4610,6 +4616,16 @@ mod tests {
         h.run();
         h.key_press(egui::Key::Enter);
         h.run();
+    }
+
+    #[test]
+    fn compact_tools_fit_twenty_point_slots() {
+        use egui_kittest::kittest::Queryable;
+        let h = scale_harness([2.0, 3.0]);
+        for label in ["Animate Scale", "Link Scale Axes"] {
+            let rect = h.get_by_label(label).rect();
+            assert_eq!(rect.size(), vec2(20.0, 20.0), "{label}: {rect:?}");
+        }
     }
 
     #[test]
@@ -5004,7 +5020,7 @@ mod tests {
                 );
                 let mut fresh = true;
                 let mut h = egui_kittest::Harness::new_ui(|ui| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     show(ui, &sel, Some(Pane::Video), Time(0));
@@ -5085,7 +5101,7 @@ mod tests {
                 .with_size([340.0, 720.0])
                 .build_ui_state(
                     move |ui, history: &mut History| {
-                        if j_ui::test_support::install_theme(ui, &mut fresh) {
+                        if crate::test_util::install_theme(ui, &mut fresh) {
                             return;
                         }
                         let sel = Selection::new(
@@ -5236,7 +5252,7 @@ mod tests {
                     .with_size([width - 24.0 + 16.0, 1800.0])
                     .build_ui_state(
                         move |ui, bounds: &mut Rect| {
-                            if j_ui::test_support::install_theme(ui, &mut fresh) {
+                            if crate::test_util::install_theme(ui, &mut fresh) {
                                 return;
                             }
                             let gutter = ui.spacing().scroll.allocated_width() + space::S4;
@@ -6226,7 +6242,7 @@ mod tests {
             .wgpu()
             .build_ui_state(
                 move |ui, h: &mut History| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     ui.painter().rect_filled(ui.max_rect(), 0.0, color::panel());
@@ -6279,7 +6295,7 @@ mod tests {
                 assert!(spin.rect().left() >= column, "{:?}", spin.rect());
             }
             let first = |r: &str| h.get_by_role_and_label(Role::RadioButton, r).rect().left();
-            assert!(first("Left") - column <= 2.0);
+            assert!(first("Left") - column <= space::S4);
             assert_eq!(h.query_all_by_role(Role::Slider).count() > 0, sliders);
             // Off the rows, into the empty foot of the panel.
             h.hover_at(egui::pos2(width / 2.0, 700.0));
@@ -6489,7 +6505,7 @@ mod tests {
         let mut fresh = true;
         let mut h = egui_kittest::Harness::builder().build_ui_state(
             move |ui, f: &mut String| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 font_field(ui, f, &list);
@@ -6514,7 +6530,7 @@ mod tests {
             .with_size([240.0, 480.0])
             .build_ui_state(
                 move |ui, f: &mut String| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     ui.set_clip_rect(panel);

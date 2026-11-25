@@ -1516,7 +1516,7 @@ mod tests {
             .with_size([960.0, 600.0])
             .build_ui_state(
                 move |ui, d: &mut VersionsDialog| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         d.show(ui, 7, &h, Some(gpu.clone()));
                     }
                 },
@@ -1571,7 +1571,7 @@ mod tests {
             .with_size([240.0, 640.0])
             .build_ui_state(
                 move |ui, d: &mut VersionsDialog| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         d.show(ui, 7, &h, None);
                     }
                 },

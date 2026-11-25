@@ -4,10 +4,10 @@
 
 use std::collections::{HashMap, HashSet};
 
+use crate::editor::panel::Panel;
+use crate::editor::tokens::{color, space};
 use egui::{RichText, Ui};
-use j_ui::panel::Panel;
 use j_ui::theme;
-use j_ui::tokens::{color, space};
 use j_ui::widgets::{Button, Checkbox, DragField, Dropdown, State, TextInput};
 use jvid_core::captions::{self, Edit, Overrides, Scope};
 use jvid_core::history::{Command, GestureKey};
@@ -455,7 +455,7 @@ mod tests {
         let builder = if gpu { builder.wgpu() } else { builder };
         builder.build_ui_state(
             |ui, editor: &mut Editor| {
-                if j_ui::test_support::install_theme(ui, &mut editor.fresh) {
+                if crate::test_util::install_theme(ui, &mut editor.fresh) {
                     return;
                 }
                 if ui.ctx().input(|i| i.pointer.any_pressed()) {

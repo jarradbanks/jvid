@@ -1373,3 +1373,9 @@ unavailable = "Edição indisponível aqui"
 
 [debug]
 audio_disabled = "Os dispositivos de áudio estão desativados nas sessões de depuração."
+
+[window]
+close = "Fechar"
+minimize = "Minimizar"
+maximize = "Maximizar"
+restore = "Restaurar"

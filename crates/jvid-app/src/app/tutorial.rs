@@ -1779,7 +1779,7 @@ pub(crate) fn shaded(screen: Rect, holes: &[Rect]) -> Vec<Rect> {
 
 const CARD_W: f32 = 280.0;
 /// The card's width when the full one won't fit clear of a dialog.
-const NARROW: f32 = 208.0;
+const NARROW: f32 = 176.0;
 const CARD_ID: &str = "lesson_card";
 /// How far the card's pointer reaches toward its target.
 const ARROW: f32 = 8.0;
@@ -1949,6 +1949,10 @@ fn card(
                 });
         });
     let card = shown.response.rect;
+    if previous.is_some_and(|previous| previous != card) {
+        ctx.request_discard("tutorial card layout changed");
+        click = None;
+    }
     if let (Some(t), Some(side)) = (target, side) {
         pointer(&ctx.layer_painter(layer), card, t, side);
     }

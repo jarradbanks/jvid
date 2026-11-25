@@ -270,7 +270,7 @@ mod tests {
         updates.open = true;
         Harness::builder().with_size([820.0, 720.0]).build_ui_state(
             move |ui, state: &mut Window| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 state.install |= state

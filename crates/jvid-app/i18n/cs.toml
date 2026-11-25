@@ -1376,3 +1376,9 @@ unavailable = "Úprava zde není dostupná"
 
 [debug]
 audio_disabled = "Zvuková zařízení jsou během ladění vypnutá."
+
+[window]
+close = "Zavřít"
+minimize = "Minimalizovat"
+maximize = "Maximalizovat"
+restore = "Obnovit velikost"

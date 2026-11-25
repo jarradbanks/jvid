@@ -895,7 +895,7 @@ mod tests {
         };
         let mut harness = builder.build_ui_state(
             move |ui, state: &mut State| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 let response =

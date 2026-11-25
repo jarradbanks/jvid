@@ -1390,3 +1390,9 @@ unavailable = "此处无法编辑"
 
 [debug]
 audio_disabled = "调试会话中已禁用音频设备。"
+
+[window]
+close = "关闭"
+minimize = "最小化"
+maximize = "最大化"
+restore = "还原"

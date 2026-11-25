@@ -17,8 +17,7 @@ use crate::i18n::tr;
 const WIDTH: f32 = 640.0;
 const HEIGHT: f32 = 500.0;
 const SIDEBAR: f32 = 160.0;
-/// The footer: a 28px button with 12px above and 16px below.
-const FOOTER: f32 = 56.0;
+const FOOTER: f32 = size::CONTROL + space::S12 + space::S16;
 const CARD_COLUMNS: usize = 4;
 /// How often the open dialog rereads the themes folder, in seconds.
 const SCAN_SECS: f64 = 1.0;
@@ -544,7 +543,7 @@ mod tests {
             .with_size([800.0, 600.0])
             .build_ui_state(
                 move |ui, motion: &mut bool| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     let (mut language, mut theme, mut input) =
@@ -557,12 +556,16 @@ mod tests {
                 false,
             );
         h.run();
+        h.get_by_label("Reduce Motion").scroll_to_me();
+        h.run();
         h.get_by_label("Reduce Motion").click();
         h.run();
         assert!(*h.state());
         assert_eq!(h.ctx.global_style().animation_time, 0.0);
         let want = ("reduce_motion".to_owned(), toml::Value::Boolean(true));
         assert_eq!(saved.borrow().last(), Some(&want));
+        h.get_by_label("Reduce Motion").scroll_to_me();
+        h.run();
         h.get_by_label("Reduce Motion").click();
         h.run();
         assert!(h.ctx.global_style().animation_time > 0.0);

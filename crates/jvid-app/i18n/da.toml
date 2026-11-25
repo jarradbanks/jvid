@@ -1357,3 +1357,9 @@ unavailable = "Redigering er ikke tilgængelig her"
 
 [debug]
 audio_disabled = "Lydenheder er deaktiveret under fejlfindingssessioner."
+
+[window]
+close = "Luk"
+minimize = "Minimer"
+maximize = "Maksimer"
+restore = "Gendan"

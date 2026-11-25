@@ -1467,3 +1467,9 @@ unavailable = "Edit unavailable here"
 
 [debug]
 audio_disabled = "Audio devices are disabled in debug display sessions."
+
+[window]
+close = "Close"
+minimize = "Minimize"
+maximize = "Maximize"
+restore = "Restore"
