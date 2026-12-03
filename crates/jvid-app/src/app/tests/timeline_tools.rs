@@ -406,6 +406,7 @@ fn track_and_program_menus_center_buttons_and_highlight_the_hovered_row() {
         let at = dock.leaf(path).unwrap().rect.center();
         h.hover_at(at);
         h.run();
+        // Repaints must not turn the simulated click into a long press.
         for pressed in [true, false] {
             h.event(egui::Event::PointerButton {
                 pos: at,
@@ -413,8 +414,9 @@ fn track_and_program_menus_center_buttons_and_highlight_the_hovered_row() {
                 pressed,
                 modifiers: Default::default(),
             });
-            h.run();
+            h.step();
         }
+        h.run();
         check_rows(
             &mut h,
             &["Fit to Frame", "Fill Frame", "Stretch to Fit"],
