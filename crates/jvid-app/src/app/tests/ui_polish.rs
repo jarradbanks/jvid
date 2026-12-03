@@ -117,7 +117,7 @@ fn ui_polish_captures() {
     h.run();
     let canvas = h
         .get_all_by_label("Text Tool")
-        .find(|n| n.rect().width() > 32.0)
+        .find(|n| n.rect().width() > j_ui::tokens::size::CONTROL)
         .unwrap()
         .rect();
     click(&mut h, canvas.lerp_inside(egui::vec2(0.7, 0.75)));

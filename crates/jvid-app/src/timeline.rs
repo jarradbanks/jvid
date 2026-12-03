@@ -19,6 +19,7 @@ use egui::{
     TextureHandle, Ui, pos2, vec2,
 };
 use j_ui::theme::{self, icon};
+use j_ui::tokens::size::CONTROL as TRACK_BUTTON_HEIGHT;
 use j_ui::widgets::{Button, Slider, TextInput};
 use jvid_core::history::{Command, GestureKey, History};
 use jvid_core::model::{
@@ -426,8 +427,13 @@ impl Timeline {
     ) -> Option<Edit> {
         let area = ui.max_rect().intersect(ui.clip_rect());
         let rail = area.with_max_x((area.left() + menus::RAIL_WIDTH).min(area.right()));
-        self.tool_rail(ui, rail, project, keymap);
-        let content = area.with_min_x(rail.right());
+        j_ui::theme::with_component_style(j_ui::theme::ComponentStyle::Soft, || {
+            self.tool_rail(ui, rail, project, keymap);
+        });
+        let content = area
+            .with_min_x(rail.right())
+            .with_max_x(area.right() - space::INSET)
+            .shrink2(vec2(0.0, space::S8));
         let mut child = ui.new_child(
             egui::UiBuilder::new()
                 .id_salt("timeline content")
@@ -1216,7 +1222,11 @@ impl Timeline {
             ui.ctx().set_cursor_icon(CursorIcon::ResizeHorizontal);
         }
         let tracks = project.sequence().tracks();
-        let content_h: f32 = tracks.iter().map(|t| t.height + self.keys.extra(t)).sum();
+        let tracks_height = tracks
+            .iter()
+            .map(|t| t.height + self.keys.extra(t))
+            .sum::<f32>();
+        let content_h = tracks_height + space::S4 + TRACK_BUTTON_HEIGHT;
         // On an overflowing stack, let the last lane scroll clear of the horizontal bar.
         let viewport_h = if content_h > lanes.height() {
             (lanes.height() - SCROLLBAR).max(1.0)
@@ -1310,7 +1320,7 @@ impl Timeline {
         // Empty header space: add tracks.
         ui.interact(headers, id.with("headers"), Sense::click())
             .context_menu(|ui| {
-                add_menu(ui, &mut edit);
+                add_menu(ui, &mut edit, None);
                 ui.separator();
                 ui.checkbox(&mut self.linked_selection, tr!("timeline.linked_selection"));
             });
@@ -1589,14 +1599,25 @@ impl Timeline {
         // A visible way to add tracks, under the last header.
         let plus = Rect::from_min_size(
             pos2(headers.left() + space::S4, y.max(lanes.top()) + space::S4),
-            vec2(headers.width() - 2.0 * space::S4, size::CONTROL),
+            vec2(headers.width() - 2.0 * space::S4, TRACK_BUTTON_HEIGHT),
         );
         if plus.bottom() <= lanes.bottom() {
-            let r = ui.put(
-                plus,
-                Button::ghost(tr!("timeline.track")).with_icon(icon::PLUS),
-            );
-            egui::Popup::menu(&r).show(|ui| add_menu(ui, &mut edit));
+            crate::editor::soft(ui, |ui| {
+                let button = Button::secondary(tr!("timeline.track"))
+                    .with_icon(icon::PLUS)
+                    .width(plus.width());
+                let trigger = ui.put(plus, button);
+                let frame = egui::Frame::popup(ui.style())
+                    .fill(color::panel())
+                    .inner_margin(space::S4);
+                egui::Popup::menu(&trigger)
+                    .frame(frame)
+                    .gap(space::S4)
+                    .show(|ui| {
+                        ui.spacing_mut().item_spacing.y = space::S4;
+                        add_menu(ui, &mut edit, Some(plus.width() - 2.0 * space::S4));
+                    });
+            });
         }
         let mut top = false;
         self.drops(
@@ -2435,7 +2456,7 @@ impl Timeline {
                 edit = Some((Command::RemoveTrack(track.id), None));
             }
             ui.separator();
-            add_menu(ui, &mut edit);
+            add_menu(ui, &mut edit, None);
         });
 
         if self.fx_popover == Some(track.id) {
@@ -2698,14 +2719,30 @@ pub fn meter(painter: &egui::Painter, bar: Rect, level: f32) {
     );
 }
 
-fn add_menu(ui: &mut Ui, edit: &mut Option<Edit>) {
-    for (kind, label) in [
+fn add_menu(ui: &mut Ui, edit: &mut Option<Edit>, button_width: Option<f32>) {
+    let options = [
         (TrackKind::Video, tr!("timeline.add_video_track")),
         (TrackKind::Audio, tr!("timeline.add_audio_track")),
-    ] {
-        if ui.button(label).clicked() {
+    ];
+    let button_width = button_width.map(|width| {
+        let font = theme::body_strong();
+        let padding = 2.0 * (space::button_pad() + 1.0);
+        options.iter().fold(width, |width, (_, label)| {
+            let text = ui
+                .painter()
+                .layout_no_wrap((*label).into(), font.clone(), color::ink());
+            width.max(text.size().x + padding)
+        })
+    });
+    for (kind, label) in options {
+        let response = match button_width {
+            Some(width) => ui.add(Button::ghost(label).ink(color::ink()).width(width)),
+            None => ui.button(label),
+        };
+        if response.clicked() {
             let name = String::new();
             *edit = Some((Command::AddTrack { kind, name }, None));
+            ui.close();
         }
     }
 }
@@ -3908,8 +3945,35 @@ mod tests {
             .map(|n| n.rect())
             .find(|r| *r != arm)
             .expect("the tooltip shows");
-        let add = h.get_by_label_contains("Track").rect();
+        let add = h.get_by_label("Track").rect();
         assert!(!tip.intersects(add), "{tip:?} covers + Track at {add:?}");
+        h.get_by_label("Track").click();
+        h.run();
+        for label in ["Add Video Track", "Add Audio Track"] {
+            let option = h.get_by_label(label).rect();
+            assert!(option.width() >= add.width() - 2.0 * space::S4);
+            assert!(option.bottom() <= h.ctx.content_rect().bottom());
+        }
+        h.get_by_label("Add Audio Track").click();
+        h.run();
+        assert_eq!(h.state().1.project().sequence().tracks().len(), 3);
+
+        h.set_size(vec2(1000.0, 160.0));
+        h.run();
+        assert!(h.query_by_label("Track").is_none());
+        h.hover_at(pos2(500.0, 100.0));
+        h.event(egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: vec2(0.0, -400.0),
+            modifiers: egui::Modifiers::NONE,
+            phase: egui::TouchPhase::Move,
+        });
+        h.run_steps(4);
+        assert!(
+            h.ctx
+                .content_rect()
+                .contains_rect(h.get_by_label("Track").rect())
+        );
     }
 
     #[test]

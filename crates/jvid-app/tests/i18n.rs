@@ -58,6 +58,13 @@ fn has(h: &Harness<'_, impl Sized>, label: &str) -> bool {
     h.query_all_by_label(label).next().is_some()
 }
 
+fn edit(h: &mut Harness<'_, App>, action: &str) {
+    h.get_by_label("Edit").click();
+    h.run();
+    h.get_by_label(action).click();
+    h.run();
+}
+
 #[test]
 fn editor_menus_inspector_and_dialogs_show_spanish() {
     if !isolated() {
@@ -95,8 +102,12 @@ fn editor_menus_inspector_and_dialogs_show_spanish() {
 
     h.get_by_label("Edición").click();
     h.run();
+    h.get_by_label("Espacios de trabajo").click();
+    h.run();
     assert!(has(&h, "Restablecer distribución de paneles"));
-    h.get_by_label("Preferencias…").scroll_to_me();
+    h.key_press(egui::Key::Escape);
+    h.run();
+    h.get_by_label("Edición").click();
     h.run();
     h.get_by_label("Preferencias…").click();
     h.run();
@@ -157,8 +168,6 @@ fn titled_project(labels: [&str; 6]) -> Harness<'static, App> {
     h.run();
     h.get_by_label(edit).click();
     h.run();
-    h.get_by_label(select_all).scroll_to_me();
-    h.run();
     h.get_by_label(select_all).click();
     h.run();
     h
@@ -171,6 +180,8 @@ fn selected_clip_inspector_switches_live() {
     }
     let _es = switch("es");
     let mut h = titled_project(ES);
+    h.set_size(egui::vec2(1280.0, 1080.0));
+    h.run();
     let spanish = [
         "Fuente",
         "Contorno",
@@ -243,13 +254,11 @@ fn selected_clip_inspector_switches_live() {
         "opacity section reopened"
     );
 
-    h.get_by_label("Undo").click();
-    h.run();
+    edit(&mut h, "Undo Ctrl+Z");
     assert!(has(&h, "Transform"), "selection lost");
     click_rightmost(&mut h, "Text");
     assert_eq!(content(&h).as_deref(), Some("Título"));
-    h.get_by_label("Redo").click();
-    h.run();
+    edit(&mut h, "Redo Ctrl+Shift+Z");
     assert_eq!(content(&h).as_deref(), Some("Título, toma 3"));
 }
 
@@ -387,14 +396,12 @@ fn bundled_effects_and_keyframe_lanes_switch_live() {
     );
 
     // Keys are stored by id, so undo removes the effect's lane and redo brings back the same one.
-    h.get_by_label("Undo").click();
-    h.run();
+    edit(&mut h, "Undo Ctrl+Z");
     let shown = painted(&h);
     assert!(
         shown.iter().any(|t| t == "Position") && !shown.iter().any(|t| t == "Vignette · Strength")
     );
-    h.get_by_label("Redo").click();
-    h.run();
+    edit(&mut h, "Redo Ctrl+Shift+Z");
     assert!(painted(&h).iter().any(|t| t == "Vignette · Strength"));
     h.get_by_label("Add Effect").scroll_to_me();
     h.run();
@@ -702,8 +709,6 @@ fn long_text_fits_the_editor_and_preferences() {
         found.extend(clashes(&h).into_iter().map(|c| format!("{tab}: {c}")));
     }
     h.get_by_label(en("menu.edit")).click();
-    h.run();
-    h.get_by_label(en("menu.preferences")).scroll_to_me();
     h.run();
     h.get_by_label(en("menu.preferences")).click();
     h.run();

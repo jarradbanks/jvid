@@ -150,6 +150,10 @@ no_media = "no tiene pistas de vídeo ni de audio"
 unsupported_codec = "códec no compatible: {codec}"
 
 [menu]
+clip_settings = "Ajustes del clip"
+trimming = "Recorte"
+marks = "Marcas y rangos"
+annotations = "Anotaciones"
 reset_layout = "Restablecer distribución de paneles"
 project_tooltip = "Nuevo, abrir y guardar"
 new_project = "Nuevo proyecto"

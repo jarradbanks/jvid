@@ -6,6 +6,7 @@ use crate::editor::ToolButton;
 use crate::editor::tokens::{color, size, space};
 use egui::{Align, Layout, Rect, Sense, Ui, UiBuilder, Vec2, pos2, vec2};
 use j_ui::theme::{self, icon};
+use j_ui::tokens::size::CONTROL;
 use j_ui::widgets::{
     Button, Checkbox, ColorField, ColorWheel, CurveEditor, CurveNeutral, DragField, Dropdown,
     Keyed, MenuRow, SectionHeader, Segmented, Slider, State, TextInput, fit_text, paint_fit,
@@ -804,7 +805,7 @@ pub fn show(
     pane: Option<Pane>,
     t: Time,
 ) -> (Option<Edit>, Option<Time>) {
-    crate::editor::dock(ui, |ui| show_inner(ui, sel, pane, t))
+    crate::editor::soft(ui, |ui| show_inner(ui, sel, pane, t))
 }
 
 fn show_inner(
@@ -1335,7 +1336,7 @@ fn lut_row(ui: &mut Ui, clips: &[&Clip]) -> Option<Edit> {
     });
     prop_row(ui, tr!("inspector.lut"), Tools::default(), |ui| {
         let mut edit = None;
-        let clear = size::CONTROL + space::S4;
+        let clear = CONTROL + space::S4;
         let w = ui.available_width() - if current.is_some() { clear } else { 0.0 };
         let pick = ui.add(Button::secondary(&name).width(w));
         crate::app::tutorial::anchor_in(ui, "inspector.lut_button", pick.rect);
@@ -1627,7 +1628,7 @@ fn fx_head(ui: &mut Ui, head: FxHead, open: &mut bool, i: usize, n: usize) -> Op
     } else {
         Sense::hover()
     };
-    let (rect, drag) = ui.allocate_exact_size(vec2(w, size::CONTROL), sense);
+    let (rect, drag) = ui.allocate_exact_size(vec2(w, size::control()), sense);
     if head.stack {
         drag.dnd_set_drag_payload(FxDrag(i));
     }
@@ -2142,14 +2143,29 @@ fn add_mask_menu(
     let add = Button::secondary(tr!("inspector.add_mask")).with_icon(icon::PLUS);
     let r = ui.add(add.width(w));
     crate::app::tutorial::anchor_below(ui, "inspector.add_mask", r.rect.top());
+    let frame = egui::Frame::popup(ui.style())
+        .fill(color::panel())
+        .inner_margin(space::S4);
+    let width = r.rect.width() - frame.total_margin().sum().x;
     let mut pick = None;
-    egui::Popup::menu(&r).width(w).show(|ui| {
-        for s in [MaskShape::Rectangle, MaskShape::Ellipse, MaskShape::Bezier] {
-            if ui.add(egui::Button::new(shape_name(s))).clicked() {
-                pick = Some(s);
+    egui::Popup::menu(&r)
+        .frame(frame)
+        .width(r.rect.width())
+        .gap(space::S4)
+        .layout(egui::Layout::top_down(egui::Align::Center))
+        .show(|ui| {
+            ui.set_width(width);
+            ui.spacing_mut().item_spacing.y = space::S4;
+            for shape in [MaskShape::Rectangle, MaskShape::Ellipse, MaskShape::Bezier] {
+                let button = Button::ghost(shape_name(shape))
+                    .ink(color::ink())
+                    .width(width.floor());
+                if ui.add(button).clicked() {
+                    pick = Some(shape);
+                    ui.close();
+                }
             }
-        }
-    });
+        });
     match pick? {
         MaskShape::Bezier => {
             let c = clips[0];
@@ -2222,13 +2238,20 @@ fn speed_row(ui: &mut Ui, c: &Clip, t: Time, index: u64, seek: &mut Option<Time>
         let at = r.dragged().then(|| ui.data(|d| d.get_temp(at))).flatten();
         (r.changed(), at.unwrap_or(s))
     });
-    // A row of their own, so a narrow Inspector never clips them under the diamond.
-    let (flipped, _) = prop_row(ui, "", Tools::default(), |ui| {
-        let b = ui
-            .add(Checkbox::new(&mut reverse, tr!("inspector.reverse")))
-            .changed();
-        ui.add_space(space::S4);
-        ui.add(Checkbox::new(&mut ripple, tr!("inspector.ripple")))
+    let reverse_label = tr!("inspector.reverse");
+    let ripple_label = tr!("inspector.ripple");
+    let checkbox_width = |label: &str| {
+        let text = ui
+            .painter()
+            .layout_no_wrap(label.into(), theme::body(), color::ink());
+        (text.size().x + size::selection() + space::S8).ceil()
+    };
+    let width = ui.available_width() - size::INSPECTOR_LABEL - TOOLS - 2.0 * space::S4;
+    let pair = checkbox_width(reverse_label) + space::S4 + checkbox_width(ripple_label);
+    let lines = if pair <= width { 1 } else { 2 };
+    let (flipped, _) = prop_rows(ui, "", Tools::default(), lines, |ui| {
+        let b = ui.add(Checkbox::new(&mut reverse, reverse_label)).changed();
+        ui.add(Checkbox::new(&mut ripple, ripple_label))
             .on_hover_text(tr!("inspector.ripple_tooltip"));
         b
     });
@@ -2724,6 +2747,11 @@ pub(crate) fn audio_fx(ui: &mut Ui, fxs: &[AudioFx]) -> Option<(FxEdit, Option<G
     let default = AudioFx::default();
     let mut edit: Option<(FxEdit, Option<GestureKey>)> = None;
     let drags = ui.id().with("audio fx drags");
+    let field_width = if size::control() == CONTROL {
+        88.0
+    } else {
+        64.0
+    };
     for (b, (block, knobs)) in AUDIO_FX.iter().enumerate() {
         if b > 0 {
             let y = ui.cursor().top() - ui.spacing().item_spacing.y / 2.0;
@@ -2810,8 +2838,12 @@ pub(crate) fn audio_fx(ui: &mut Ui, fxs: &[AudioFx]) -> Option<(FxEdit, Option<G
                 };
                 let (lo, hi) = (k.lo as f64, k.hi as f64);
                 let (r, c) = prop_row(ui, caption(k.id), tools, |ui| {
-                    let wide = numeric_slider(ui, 64.0);
-                    let width = if wide { 64.0 } else { ui.available_width() };
+                    let wide = numeric_slider(ui, field_width);
+                    let width = if wide {
+                        field_width
+                    } else {
+                        ui.available_width()
+                    };
                     let mut field = v;
                     let f = DragField::new(&mut field)
                         .speed((hi - lo) / 200.0)
@@ -2904,7 +2936,7 @@ const TOOLS: f32 = 2.0 * size::SMALL_CONTROL + GAP;
 const GAP: f32 = 2.0;
 /// The narrowest a row's field gets, with its prefix and a three-digit value, before the
 /// row wraps.
-const MIN_FIELD: f32 = 44.0;
+const MIN_FIELD: f32 = 56.0;
 /// The shared Slider widget enforces this minimum hit width.
 const MIN_SLIDER: f32 = 40.0;
 
@@ -2991,20 +3023,21 @@ fn prop_rows_link<R>(
     vals: impl FnOnce(&mut Ui) -> R,
 ) -> (R, Clicks) {
     let n = lines as f32;
-    let h = n * size::CONTROL + (n - 1.0) * space::S4;
+    let height = size::control();
+    let h = n * height + (n - 1.0) * space::S4;
     let (rect, _) = ui.allocate_exact_size(vec2(ui.available_width(), h), Sense::hover());
-    let first = rect.with_max_y(rect.top() + size::CONTROL);
+    let first = rect.with_max_y(rect.top() + height);
     let layout = Layout::left_to_right(Align::Center);
     // The label and tools on the first line.
     let top = Layout::left_to_right(Align::Min);
     let mut row = ui.new_child(UiBuilder::new().max_rect(rect).layout(top));
     row.spacing_mut().item_spacing = vec2(space::S4, space::S4);
-    row.allocate_ui_with_layout(vec2(size::INSPECTOR_LABEL, size::CONTROL), layout, |ui| {
+    row.allocate_ui_with_layout(vec2(size::INSPECTOR_LABEL, height), layout, |ui| {
         ui.set_min_width(size::INSPECTOR_LABEL);
         let label = egui::Label::new(egui::RichText::new(label).color(color::ink_2())).truncate();
         if link_scale {
             let width = size::INSPECTOR_LABEL - size::SMALL_CONTROL - space::S4;
-            ui.allocate_ui_with_layout(vec2(width, size::CONTROL), layout, |ui| {
+            ui.allocate_ui_with_layout(vec2(width, height), layout, |ui| {
                 ui.set_width(width);
                 ui.add(label);
             });
@@ -3097,16 +3130,10 @@ fn row(
     let n = p.fields.len();
     // Values' width, as `prop_row` leaves it.
     let w = ui.available_width() - size::INSPECTOR_LABEL - TOOLS - 2.0 * space::S4;
-    // Too narrow for every field to show its prefix and three digits, two to a line.
-    let field_width = (w - space::S4 * (n - 1) as f32) / n as f32;
-    let lines = if p.name == "scale" && field_width < 76.0 {
-        // Percentages need room for X/Y, a decimal and the suffix at the panel minimum.
-        2
-    } else if n > 2 && field_width < MIN_FIELD {
-        n.div_ceil(2)
-    } else {
-        1
-    };
+    // Scale fields reserve extra width for the % suffix.
+    let min_field = if p.name == "scale" { 76.0 } else { MIN_FIELD };
+    let fit = ((w + space::S4) / (min_field + space::S4)).max(1.0) as usize;
+    let lines = n.div_ceil(fit);
     let per = n.div_ceil(lines);
     // Clicking the toggle can also commit a focused text field. Commit that value in
     // the mode in which it was entered; the new mode applies to the next edit.
@@ -3378,8 +3405,7 @@ struct FontSearch {
 /// The Font field's face: `shown` and a chevron in a field, after an Amber warning when
 /// `missing`. Takes the row's width.
 fn font_button(ui: &mut Ui, shown: &str, missing: bool, open: bool) -> egui::Response {
-    let (rect, r) =
-        ui.allocate_exact_size(vec2(ui.available_width(), size::CONTROL), Sense::click());
+    let (rect, r) = ui.allocate_exact_size(vec2(ui.available_width(), CONTROL), Sense::click());
     let name = match missing {
         true => tr!("inspector.font_missing", family = shown),
         false => shown.to_owned(),
@@ -3486,7 +3512,7 @@ fn font_field(ui: &mut Ui, family: &mut String, list: &[String]) -> bool {
     let opened = st.area == egui::Rect::NOTHING;
     // Like a Dropdown's menu: as wide as the field and inside the Inspector.
     let bounds = ui.clip_rect().intersect(ui.ctx().content_rect());
-    let row = size::CONTROL + ui.spacing().item_spacing.y;
+    let row = CONTROL + ui.spacing().item_spacing.y;
     let wanted = (matches.len() as f32).min(8.0) * row + row;
     let (align, max_height) = j_ui::widgets::menu_place(r.rect, bounds, wanted);
     let menu = egui::Popup::menu(&r)
@@ -3505,7 +3531,7 @@ fn font_field(ui: &mut Ui, family: &mut String, list: &[String]) -> bool {
                 st.at = 0;
             }
             egui::ScrollArea::vertical()
-                .max_height((max_height - row).clamp(size::CONTROL, 8.0 * row))
+                .max_height((max_height - row).clamp(CONTROL, 8.0 * row))
                 .show(ui, |ui| {
                     for (i, f) in matches.iter().enumerate() {
                         let r = ui.add(MenuRow::new(f, *f == st.before).lit(i == st.at));
@@ -4655,7 +4681,9 @@ mod tests {
         let key = h.get_by_label("Animate Scale").rect();
         assert_eq!(axes[0].left(), axes[1].left());
         assert!(axes[0].bottom() <= axes[1].top());
+        assert!((axes[0].center().y - key.center().y).abs() < 1.0);
         for field in &axes {
+            assert_eq!(field.height(), CONTROL);
             assert!(link.right() + space::S4 <= field.left() + 0.5);
             assert!(field.width() >= 76.0, "{field:?}");
             assert!(field.right() + space::S4 <= key.left());
@@ -5739,7 +5767,7 @@ mod tests {
         }
         let mut h = harness();
         // A 288px Inspector's content, tall enough for Speed, the Video tab's last section.
-        h.set_size(vec2(264.0, 1600.0));
+        h.set_size(vec2(264.0, 2200.0));
         h.run();
         let rect = |l| h.get_by_label(l).accesskit_node().bounding_box().unwrap();
         let tools = rect("Animate Speed").x0;
@@ -5765,13 +5793,15 @@ mod tests {
         }
         let mut h = harness();
         // Speed is the Video tab's last section.
-        h.set_size(vec2(340.0, 1600.0));
+        h.set_size(vec2(340.0, 2600.0));
         h.run();
         let before = h.state().project().clone();
         let clip = |h: &egui_kittest::Harness<'_, History>| {
             h.state().project().sequence().tracks()[0].clips()[0].clone()
         };
-        h.get_by_label("Animate Speed").click();
+        let diamond = h.get_by_label("Animate Speed");
+        assert!(h.ctx.content_rect().contains_rect(diamond.rect()));
+        diamond.click();
         h.run();
         // Keyed at the playhead's source time, at the speed the clip had.
         let keys = clip(&h).ramp().unwrap().to_vec();
@@ -5798,12 +5828,15 @@ mod tests {
             return;
         }
         let mut h = harness();
+        h.set_size(vec2(340.0, 560.0));
+        h.run();
         let opacity = |h: &egui_kittest::Harness<'_, History>| {
             h.state().project().sequence().tracks()[0].clips()[0]
                 .transform
                 .opacity
         };
         let rect = h.get_by_role_and_label(Role::Slider, "Opacity").rect();
+        assert!(h.ctx.content_rect().contains_rect(rect));
         let from = egui::pos2(rect.left() + rect.width() * 0.9, rect.center().y);
         h.hover_at(from);
         h.run();
@@ -5831,7 +5864,7 @@ mod tests {
         }
         let mut h = harness_of(TrackKind::Audio, Pane::Audio);
         // A 288px Inspector's content.
-        h.set_size(vec2(264.0, 640.0));
+        h.set_size(vec2(264.0, 900.0));
         h.run();
         let fx = |h: &egui_kittest::Harness<'_, History>| {
             h.state().project().sequence().tracks()[0].clips()[0]
@@ -5882,7 +5915,7 @@ mod tests {
         h.remove_cursor();
         h.run();
         h.snapshot("inspector_audio_fx_288");
-        h.set_size(vec2(216.0, 640.0));
+        h.set_size(vec2(216.0, 900.0));
         h.run();
         h.snapshot("inspector_audio_fx_240");
         // Double-clicking 31 Hz resets it alone. The harness steps 0.25 s per event.
@@ -5923,7 +5956,7 @@ mod tests {
             return;
         }
         let mut h = harness_of(TrackKind::Audio, Pane::Audio);
-        h.set_size(vec2(264.0, 640.0));
+        h.set_size(vec2(264.0, 900.0));
         h.run();
         let band = |h: &egui_kittest::Harness<'_, History>, k: usize| {
             h.state().project().sequence().tracks()[0].clips()[0]
@@ -6112,14 +6145,39 @@ mod tests {
             return;
         }
         let mut h = harness();
-        h.set_size(vec2(340.0, 1000.0));
-        h.run();
         let masks = |h: &egui_kittest::Harness<'_, History>| {
             let c = &h.state().project().sequence().tracks()[0].clips()[0];
             c.transform.masks.clone()
         };
-        h.get_by_label("Add Mask").click();
-        h.run();
+        for (width, scale) in [(240.0, 1.5), (340.0, 1.0)] {
+            h.set_pixels_per_point(scale);
+            h.run_steps(2);
+            h.set_size(vec2(width, 1000.0));
+            h.run();
+            let add = h.get_by_label("Add Mask");
+            let trigger = add.rect();
+            add.click();
+            h.run();
+            let inset = space::S4 + h.ctx.global_style().visuals.window_stroke.width;
+            for name in ["Rectangle", "Ellipse", "Bezier"] {
+                let Some(row) = h.query_by_role_and_label(Role::Button, name) else {
+                    panic!("{name} menu row missing at {scale}x, trigger {trigger:?}");
+                };
+                let row = row.rect();
+                assert!(
+                    (row.left() - trigger.left() - inset).abs() <= 1.0,
+                    "{name} {scale}x"
+                );
+                assert!(
+                    (trigger.right() - row.right() - inset).abs() <= 1.0,
+                    "{name} {scale}x"
+                );
+            }
+            if scale != 1.0 {
+                h.key_press(egui::Key::Escape);
+                h.run();
+            }
+        }
         h.get_by_role_and_label(Role::Button, "Ellipse").click();
         h.run();
         // Half the 1920x1080 clip, centred.
@@ -6277,6 +6335,8 @@ mod tests {
         }
         {
             let mut h = text_harness(width, sample());
+            h.set_size(vec2(width + 16.0, 1200.0));
+            h.run();
             for head in ["Outline", "Shadow", "Box"] {
                 h.get_by_label(head).click();
                 h.run();
@@ -6298,7 +6358,7 @@ mod tests {
             assert!(first("Left") - column <= space::S4);
             assert_eq!(h.query_all_by_role(Role::Slider).count() > 0, sliders);
             // Off the rows, into the empty foot of the panel.
-            h.hover_at(egui::pos2(width / 2.0, 700.0));
+            h.remove_cursor();
             h.run();
             h.snapshot(name);
         }
@@ -6322,6 +6382,9 @@ mod tests {
             // Outline starts collapsed.
             h.get_by_label("Outline").click();
             h.run();
+            h.get_by_role_and_label(Role::ColorWell, field)
+                .scroll_to_me();
+            h.run_steps(4);
             let r = h.get_by_role_and_label(Role::ColorWell, field).rect();
             let img = h.render().unwrap();
             let px = |x: f32| img.get_pixel(x as u32, r.center().y as u32).0;

@@ -232,16 +232,15 @@ fn tabs(
         overflow = true;
     }
     let extra = if overflow { size::CONTROL + gap } else { 0.0 };
-    let width = fit(shown, extra).min(max).floor();
+    let width = fit(shown, extra).min(max);
     let ppp = ui.pixels_per_point();
-    let mut x = left;
+    let tab_x = |index| left + index as f32 * (width + gap);
     for (i, label) in labels.iter().take(shown).enumerate() {
         let pill = Rect::from_min_size(
-            pos2(x, header.center().y - size::CONTROL / 2.0),
+            pos2(tab_x(i), header.center().y - size::CONTROL / 2.0),
             vec2(width, size::CONTROL),
         )
         .round_to_pixels(ppp);
-        x = pill.right() + gap;
         let r = ui.interact(pill, ui.id().with(("tab", i)), Sense::click());
         let on = i == *active;
         r.widget_info(|| WidgetInfo::selected(WidgetType::SelectableLabel, true, on, *label));
@@ -249,7 +248,7 @@ fn tabs(
             *active = i;
         }
         let fill = if on {
-            color::raised()
+            color::selection_fill()
         } else {
             egui::Color32::TRANSPARENT
         };
@@ -267,7 +266,7 @@ fn tabs(
             label,
             theme::body_strong(),
             ink,
-            width - 2.0 * space::S8,
+            pill.width() - 2.0 * space::S8,
         );
         let r = hover_full(r, &galley);
         let pos = pos2(
@@ -282,9 +281,10 @@ fn tabs(
     if overflow {
         let r = ui.put(
             Rect::from_min_size(
-                pos2(x, header.center().y - size::CONTROL / 2.0),
+                pos2(tab_x(shown), header.center().y - size::CONTROL / 2.0),
                 Vec2::splat(size::CONTROL),
-            ),
+            )
+            .round_to_pixels(ppp),
             Button::icon(
                 icon::CHEVRON_DOWN,
                 j_ui::tr!(j_ui::i18n::CATALOG, "panel.more_tabs"),

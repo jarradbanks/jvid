@@ -2,7 +2,7 @@
 //! panel toolbar, and right-click menus on clips and empty lane space. Every one runs
 //! [`Timeline::action`], the code its shortcut runs, so it undoes the same way.
 
-use crate::editor::tokens::{color, size, space};
+use crate::editor::tokens::{color, space};
 use egui::{Rect, Ui, Vec2, pos2};
 use j_ui::theme::icon;
 use j_ui::widgets::{Button, State};
@@ -43,18 +43,22 @@ pub const EDIT: &[&str] = &[
     "copy",
     "paste",
     "duplicate",
-    "copy_settings",
-    "paste_settings",
-    "personal_presets",
+    "clip_settings",
+    "select_all",
     "",
     "delete",
     "ripple_delete",
-    "review_speech_cuts",
-    "add_edit",
-    "ripple_trim_prev",
-    "ripple_trim_next",
+    "trimming",
     "link",
+    "review_speech_cuts",
     "",
+    "marks",
+    "annotations",
+];
+
+pub const CLIP_SETTINGS: &[&str] = &["copy_settings", "paste_settings", "personal_presets"];
+pub const TRIMMING: &[&str] = &["add_edit", "ripple_trim_prev", "ripple_trim_next"];
+pub const MARKS: &[&str] = &[
     "mark_in",
     "mark_out",
     "mark_clip",
@@ -62,16 +66,10 @@ pub const EDIT: &[&str] = &[
     "clear_in_out",
     "lift",
     "extract",
-    "",
     "add_marker",
     "add_range_marker",
-    "",
-    "add_arrow",
-    "add_rectangle",
-    "add_callout",
-    "",
-    "select_all",
 ];
+pub const ANNOTATIONS: &[&str] = &["add_arrow", "add_rectangle", "add_callout"];
 
 const CLIP: &[&str] = &[
     "cut",
@@ -101,8 +99,9 @@ const CLIP: &[&str] = &[
     "dip_to_white",
 ];
 
-/// A separate 32pt column below the dock strip.
-pub const RAIL_WIDTH: f32 = 32.0;
+const TOOL_SIZE: f32 = j_ui::tokens::size::CONTROL;
+/// The tools and their equal side insets, in points.
+pub const RAIL_WIDTH: f32 = TOOL_SIZE + 2.0 * space::S4;
 
 /// Editing tools, snap/link toggles, then zoom controls.
 const TOOLBAR: &[(&str, &str)] = &[
@@ -195,7 +194,7 @@ impl Timeline {
                     }
                     self.items(ui, seq, keymap, CLIP);
                     ui.separator();
-                    let edit = crate::framing::menu(ui, project, Some(clip), self.playhead());
+                    let edit = crate::framing::menu(ui, project, Some(clip), self.playhead(), None);
                     ui.separator();
                     if ui.button(tr!("timeline.reveal_in_bin")).clicked() {
                         self.reveal = Some(c.asset);
@@ -227,16 +226,21 @@ impl Timeline {
             self.menu = Some("ripple_delete");
         }
         ui.separator();
-        add_menu(ui, edit);
+        add_menu(ui, edit, None);
     }
 
-    /// Compact rail, with an overflow menu when the panel is too short for every tool.
+    /// Editing rail, with an overflow menu when the panel is too short for every tool.
     pub fn tool_rail(&mut self, ui: &mut Ui, rail: Rect, project: &Project, keymap: &Keymap) {
         let line = 1.0 / ui.pixels_per_point();
-        ui.painter().rect_filled(rail, 0.0, color::panel());
         ui.painter()
             .rect_filled(rail.with_min_x(rail.right() - line), 0.0, color::border());
-        let step = size::CONTROL + space::S4;
+        let step = TOOL_SIZE + space::S4;
+        let button_rect = |top| {
+            Rect::from_min_size(
+                pos2(rail.center().x - TOOL_SIZE / 2.0, top),
+                Vec2::splat(TOOL_SIZE),
+            )
+        };
         let sequences = project.sequences().len() > 1;
         let extra = if sequences { step } else { 0.0 };
         let full = TOOLBAR.len() as f32 * step + 2.0 * space::S8 + extra;
@@ -259,10 +263,7 @@ impl Timeline {
                     egui::Stroke::new(line, color::border()),
                 );
             }
-            let r = Rect::from_min_size(
-                pos2(rail.left() + space::S4, top),
-                Vec2::splat(size::CONTROL),
-            );
+            let r = button_rect(top);
             top += step;
             let on = match id {
                 "selection_tool" => self.tool == Tool::Selection,
@@ -310,12 +311,9 @@ impl Timeline {
                 ui.ctx().request_repaint();
             }
         }
-        if (shown < TOOLBAR.len() || sequences) && rail.height() >= size::CONTROL {
+        if (shown < TOOLBAR.len() || sequences) && rail.height() >= TOOL_SIZE {
             let top = (rail.bottom() - step).max(rail.top());
-            let r = Rect::from_min_size(
-                pos2(rail.left() + space::S4, top),
-                Vec2::splat(size::CONTROL),
-            );
+            let r = button_rect(top);
             let overflow = ui.put(r, Button::icon(icon::ELLIPSIS, tr!("preview.more")));
             egui::Popup::menu(&overflow).show(|ui| {
                 for &(id, _) in &TOOLBAR[shown..] {
@@ -355,6 +353,7 @@ mod tests {
 
     use super::super::tests::{harness, project};
     use super::*;
+    use crate::editor::tokens::size;
     use crate::keymap::{ACTIONS, Context};
 
     #[test]
@@ -362,6 +361,10 @@ mod tests {
         let p = project(4);
         let shown: Vec<&str> = EDIT
             .iter()
+            .chain(CLIP_SETTINGS)
+            .chain(TRIMMING)
+            .chain(MARKS)
+            .chain(ANNOTATIONS)
             .chain(CLIP)
             .copied()
             .chain(TOOLBAR.iter().map(|(id, _)| *id))

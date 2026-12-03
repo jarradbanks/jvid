@@ -153,6 +153,10 @@ no_media = "video veya ses akışı yok"
 unsupported_codec = "desteklenmeyen kodek: {codec}"
 
 [menu]
+clip_settings = "Klip Ayarları"
+trimming = "Kırpma"
+marks = "İşaretler ve Aralıklar"
+annotations = "Açıklamalar"
 reset_layout = "Panel Düzenini Sıfırla"
 project_tooltip = "Yeni proje, açma ve kaydetme"
 new_project = "Yeni Proje"

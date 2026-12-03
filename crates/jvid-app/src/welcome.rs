@@ -101,7 +101,7 @@ impl Welcome {
         Some(ProjectSettings {
             width,
             height,
-            frame_rate: Rate::new([30, 60][self.fps], 1),
+            frame_rate: Rate::new(FPS[self.fps], 1),
             ..Default::default()
         })
     }
@@ -200,11 +200,12 @@ impl Welcome {
         action
     }
 
-    /// The centre column: wordmark, buttons, presets, frame rate and the drop zone.
+    /// The centre column: brand mark, buttons, presets, frame rate and the drop zone.
     fn start(&mut self, ui: &mut Ui) -> Option<Action> {
         let mut action = None;
         const W: f32 = 3.0 * 160.0 + 2.0 * space::S8;
-        const H: f32 = 28.0 + 40.0 + 2.0 * 96.0 + size::CONTROL + 10.0 * space::S8 + 120.0;
+        const MARK: f32 = 56.0;
+        const H: f32 = MARK + 40.0 + 2.0 * 96.0 + size::CONTROL + 10.0 * space::S8 + 120.0;
         let height = H.min(ui.max_rect().height());
         let drop_height = (120.0 - (H - height)).max(0.0);
         let area = Rect::from_center_size(ui.max_rect().center(), vec2(W, height));
@@ -212,13 +213,10 @@ impl Welcome {
         let ui = &mut col;
         ui.spacing_mut().item_spacing = vec2(space::S8, space::S8);
 
-        let (head, _) = ui.allocate_exact_size(vec2(W, 28.0), Sense::hover());
-        ui.painter().text(
-            head.center(),
-            Align2::CENTER_CENTER,
-            verbatim("jvid"),
-            theme::display(),
-            color::ink(),
+        let (head, _) = ui.allocate_exact_size(vec2(W, MARK), Sense::hover());
+        crate::app::brand::mark(
+            ui,
+            Rect::from_center_size(head.center(), egui::Vec2::splat(MARK)),
         );
 
         ui.add_space(space::S8);
@@ -260,17 +258,18 @@ impl Welcome {
         }
 
         ui.add_space(space::S8);
-        ui.horizontal(|ui| {
-            ui.add_space((W - 120.0) / 2.0);
-            let state = if self.preset == 0 {
-                State::Disabled
-            } else {
-                State::Live
-            };
-            let fps = FPS.map(|rate| tr!("unit.fps", rate = rate));
-            ui.add(Segmented::new(&mut self.fps, &fps.each_ref().map(String::as_str)).state(state))
-                .on_disabled_hover_text(tr!("welcome.match_source_rate"));
-        });
+        let state = if self.preset == 0 {
+            State::Disabled
+        } else {
+            State::Live
+        };
+        let fps = FPS.map(|rate| tr!("unit.fps", rate = rate));
+        ui.add(
+            Segmented::new(&mut self.fps, &fps.each_ref().map(String::as_str))
+                .width(W)
+                .state(state),
+        )
+        .on_disabled_hover_text(tr!("welcome.match_source_rate"));
         ui.add_space(space::S8);
 
         let (zone, r) = ui.allocate_exact_size(vec2(W, drop_height), Sense::click());

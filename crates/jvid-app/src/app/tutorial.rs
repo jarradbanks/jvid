@@ -2279,8 +2279,13 @@ mod tests {
                 );
             }
             assert!(h.state().tutorials_done.iter().any(|d| d == lesson.id));
+            settle(&mut h);
             click(&mut h, tr!("tutorial.exit"));
-            assert!(h.state().lesson.is_none());
+            assert!(
+                h.state().lesson.is_none(),
+                "{}: exit after completion",
+                lesson.id
+            );
             assert!(!h.state().preview.playing());
         }
         let _ = std::fs::remove_dir_all(dir);

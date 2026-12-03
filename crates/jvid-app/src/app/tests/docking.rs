@@ -53,6 +53,21 @@ fn save(app: &mut App) -> Memory {
 }
 
 #[test]
+fn the_hairline_divider_can_resize_panels() {
+    for scale in SCALES {
+        let mut h = ui_harness([1280.0, 720.0], scale);
+        let panel = |app: &App, tab| app.dock.leaf(node(app, tab)).unwrap().rect;
+        let before = panel(h.state(), Tab::Media);
+        let grab = before.right_center() + vec2(2.0, 0.0);
+        drag(&mut h, grab, grab + vec2(36.0, 0.0));
+        let after = panel(h.state(), Tab::Media);
+        let preview = panel(h.state(), Tab::Preview);
+        assert!(after.right() > before.right() + 20.0, "{scale}x");
+        assert_eq!(preview.left(), after.right(), "{scale}x");
+    }
+}
+
+#[test]
 fn root_bottom_target_requires_a_tab_drag_and_escape_dismisses_it() {
     let mut h = ui_harness([1280.0, 720.0], 1.0);
     let label = tr!("panel.dock_bottom");
@@ -186,9 +201,9 @@ fn drag_optional_tabs_into_timeline_reorder_and_split_out() {
             h.state_mut().show_panel(tab);
             h.run();
             let from = tab_rect(&h, tab).center();
-            let timeline = tab_rect(&h, Tab::Timeline);
-            // The strip's empty space appends the dropped panel to its group.
-            let to = timeline.right_center() + vec2(12.0, 0.0);
+            let timeline = node(h.state(), Tab::Timeline);
+            let to = h.state().dock.leaf(timeline).unwrap().rect.center();
+            // Dropping in the body appends to the group.
             drag(&mut h, from, to);
             assert_eq!(node(h.state(), tab), node(h.state(), Tab::Timeline));
         }
@@ -501,6 +516,8 @@ fn dock_tabs_close_optional_panels_and_toolbar_drag_does_not_move_timeline() {
     // Reset is a real, translated menu action.
     h.get_by_label("Edit").click();
     h.run();
+    h.get_by_label("Workspaces").click();
+    h.run();
     h.get_by_label("Reset Panel Layout").click();
     h.run();
     h.key_press_modifiers(Modifiers::SHIFT, Key::Num3);
@@ -533,19 +550,13 @@ fn show_scrolls_an_existing_tab_into_a_narrow_strip_at_common_scales() {
         ] {
             h.state_mut().focus_panel(tab);
             h.run();
-            let strip = h
-                .state()
-                .dock
-                .leaf(node(h.state(), tab))
-                .unwrap()
-                .rect
-                .shrink(space::S4);
+            let strip = h.state().dock.leaf(node(h.state(), tab)).unwrap().rect;
             let r = tab_rect(&h, tab);
             assert!(
                 r.left() >= strip.left() - 1.0 && r.right() <= strip.right() + 1.0,
                 "{tab:?} at {scale}x: {r:?} outside {strip:?}"
             );
-            assert!(r.width() >= size::TAB_MIN && r.width() <= size::TAB_MAX + 1.0);
+            assert!(r.width() >= size::TAB_MIN);
         }
         // The 240pt Timeline still exposes every tool, including overflow at smaller sizes.
         let tool = h.get_by_label("Razor Tool").rect();

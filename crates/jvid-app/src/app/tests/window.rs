@@ -15,6 +15,7 @@ fn action_bar_is_present_without_dropped_files_in_editor_and_welcome() {
         if !welcome {
             assert!(h.query_by_label("File").is_some());
             assert!(h.query_by_label("Untitled").is_some());
+            assert!(h.query_by_label("Undo").is_none() && h.query_by_label("Redo").is_none());
         }
     }
 }
@@ -77,14 +78,12 @@ fn action_bar_controls_fit_long_names_and_every_translation() {
                 tr!("menu.timeline"),
                 tr!("menu.help"),
                 &project,
-                tr!("action.undo"),
-                tr!("action.redo"),
                 tr!("export.export"),
                 tr!("window.minimize"),
                 tr!("window.maximize"),
                 tr!("window.close"),
             ];
-            let bounds = Rect::from_min_size(egui::Pos2::ZERO, vec2(size[0], 40.0));
+            let bounds = Rect::from_min_size(egui::Pos2::ZERO, vec2(size[0], size::APP_BAR));
             let rects: Vec<_> = labels
                 .iter()
                 .map(|label| {
@@ -95,7 +94,10 @@ fn action_bar_controls_fit_long_names_and_every_translation() {
                         bounds.contains_rect(rect),
                         "{language} {size:?} @{scale}: {label}: {rect:?}"
                     );
-                    assert!((rect.center().y - 20.0).abs() <= 1.0, "{label}: {rect:?}");
+                    assert!(
+                        (rect.center().y - size::APP_BAR / 2.0).abs() <= 1.0,
+                        "{label}: {rect:?}"
+                    );
                     rect
                 })
                 .collect();
@@ -131,7 +133,7 @@ fn window_buttons_and_unused_bar_space_send_native_commands() {
                 "{label}"
             );
         }
-        let at = egui::pos2(700.0, 20.0);
+        let at = egui::pos2(700.0, size::APP_BAR / 2.0);
         h.input_mut().time = Some(h.ctx.input(|input| input.time) + 1.0);
         pointer_click(&mut h, at);
         pointer_click(&mut h, at);
@@ -169,7 +171,8 @@ fn welcome_actions_stay_inside_the_window_at_minimum_size() {
                 builder([960.0, 600.0], scale).build_eframe(|cc| App::new(cc, &Default::default()));
             h.state_mut().welcome.tour = true;
             h.run();
-            let bounds = Rect::from_min_max(egui::pos2(0.0, 40.0), egui::pos2(960.0, 600.0));
+            let bounds =
+                Rect::from_min_max(egui::pos2(0.0, size::APP_BAR), egui::pos2(960.0, 600.0));
             let import = h
                 .get_by_role_and_label(egui::accesskit::Role::Button, tr!("action.import"))
                 .rect();
@@ -256,17 +259,31 @@ fn action_bar_queue_and_popups_fit_at_minimum_size() {
                 tr!("menu.help"),
                 tr!("export.queue"),
             ] {
+                let existing = j_ui::test_support::area_rects(&h.ctx);
                 let at = h
                     .get_by_role_and_label(egui::accesskit::Role::Button, label)
                     .rect()
                     .center();
                 pointer_click(&mut h, at);
                 h.run_steps(4);
-                for (_, rect) in j_ui::test_support::area_rects(&h.ctx) {
+                let areas = j_ui::test_support::area_rects(&h.ctx);
+                let popup = areas
+                    .iter()
+                    .find(|(id, _)| existing.iter().all(|(open, _)| id != open))
+                    .unwrap_or_else(|| panic!("{language} @{scale}: {label} did not open"));
+                assert!(
+                    popup.1.top() >= size::APP_BAR,
+                    "{language} @{scale}: {label}: {popup:?}"
+                );
+                for (_, rect) in areas {
                     assert!(
                         h.ctx.content_rect().contains_rect(rect),
                         "{language} @{scale}: {label}: {rect:?}"
                     );
+                }
+                if label == tr!("menu.edit") {
+                    let preferences = h.get_by_label(tr!("menu.preferences")).rect();
+                    assert!(h.ctx.content_rect().contains_rect(preferences));
                 }
                 h.key_press(egui::Key::Escape);
                 h.run_steps(2);
@@ -302,14 +319,19 @@ fn media_actions_fit_every_translation_at_minimum_size() {
             let solid = h
                 .get_by_role_and_label(egui::accesskit::Role::Button, tr!("bin.add_solid"))
                 .rect();
-            assert!(
-                import.right() <= solid.left(),
-                "{language} @{scale}: {import:?} / {solid:?}"
-            );
+            if import.center().y == solid.center().y {
+                assert!(import.right() <= solid.left(), "{language} @{scale}");
+            } else {
+                assert!(import.bottom() <= solid.top(), "{language} @{scale}");
+                assert!((import.left() - solid.left()).abs() < 1.0);
+                assert!((import.right() - solid.right()).abs() < 1.0);
+            }
             let bounds = h.ctx.content_rect();
             assert!(bounds.contains_rect(import) && bounds.contains_rect(solid));
-            assert_eq!(import.height(), 24.0);
-            assert!(import.width() >= 24.0);
+            let control = j_ui::tokens::size::CONTROL;
+            assert_eq!(import.height(), control);
+            assert_eq!(solid.height(), control);
+            assert!(import.width() >= control);
         }
     }
 }
@@ -411,7 +433,7 @@ fn compact_workspaces_keep_header_geometry_at_all_sizes_and_scales() {
             let shot = Shot::take(&mut h, format!("{workspace:?} {size:?} @{scale}"));
             for row in shot.rows() {
                 let (_, first) = row[0];
-                let divider = shot.column(first)[1];
+                let divider = shot.column(first)[0];
                 let baseline = shot.label(first).2;
                 for (_, rect) in row {
                     assert!(
@@ -419,9 +441,15 @@ fn compact_workspaces_keep_header_geometry_at_all_sizes_and_scales() {
                         "{}: {rect:?}",
                         shot.ctx
                     );
-                    assert_eq!(shot.column(rect)[1], divider, "{}", shot.ctx);
+                    assert_eq!(shot.column(rect)[0], divider, "{}", shot.ctx);
                     assert_eq!(shot.label(rect).2, baseline, "{}", shot.ctx);
-                    assert_eq!(divider.1, 1, "{}", shot.ctx);
+                    assert_eq!(
+                        divider.1,
+                        1,
+                        "{}: {first:?} {:?}",
+                        shot.ctx,
+                        shot.column(first)
+                    );
                 }
             }
         }
@@ -469,6 +497,19 @@ fn soft_migration_captures() {
     assert!(gpu());
     for (size, scale) in configs().chain(SCALES.map(|scale| ([960.0, 600.0], scale))) {
         let mut h = harness(size, scale);
+        if scale == 1.0 {
+            h.get_by_role_and_label(egui::accesskit::Role::Button, tr!("menu.edit"))
+                .click();
+            h.run_steps(4);
+            assert!(h.query_by_label(tr!("menu.preferences")).is_some());
+            h.render()
+                .unwrap()
+                .save(dir.join(format!("Edit-{}x{}.png", size[0], size[1])))
+                .unwrap();
+            h.key_press(egui::Key::Escape);
+            h.run_steps(2);
+            h.hover_at(egui::pos2(size[0] / 2.0, size[1] / 2.0));
+        }
         for workspace in [Builtin::Editing, Builtin::Captions, Builtin::Audio] {
             h.state_mut().apply_workspace(workspace);
             h.run_steps(4);
@@ -529,4 +570,5 @@ fn soft_migration_captures() {
         .unwrap()
         .save(dir.join("Action-Bar-de-long-queued.png"))
         .unwrap();
+    j_ui::i18n::set_language("en");
 }

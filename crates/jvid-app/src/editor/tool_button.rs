@@ -1,4 +1,4 @@
-//! Inspector tools keep a 20pt target inside the editor's 24pt rows.
+//! Compact reset and keyframe tools for Inspector rows.
 
 use egui::{
     Color32, CornerRadius, Response, Sense, Shape, Ui, Vec2, Widget, WidgetInfo, WidgetType, vec2,

@@ -159,6 +159,10 @@ unsupported_codec = "unsupported codec: {codec}"
 
 # The app bar menus.
 [menu]
+clip_settings = "Clip Settings"
+trimming = "Trimming"
+marks = "Marks and Ranges"
+annotations = "Annotations"
 reset_layout = "Reset Panel Layout"
 project_tooltip = "New, open and save"
 new_project = "New Project"

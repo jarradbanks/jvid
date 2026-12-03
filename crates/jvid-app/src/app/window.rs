@@ -1,5 +1,5 @@
 use egui::{CursorIcon, PointerButton, Rect, ResizeDirection, Sense, Ui, ViewportCommand, vec2};
-use j_ui::{theme::icon, widgets::Button};
+use j_ui::{theme::icon, tokens::space, widgets::Button};
 
 use crate::i18n::tr;
 
@@ -27,7 +27,7 @@ pub(crate) fn buttons(ui: &mut Ui) {
     } else {
         ("\u{E16B}", tr!("window.maximize"))
     };
-    ui.spacing_mut().item_spacing.x = 2.0;
+    ui.spacing_mut().item_spacing.x = space::S4;
     for (glyph, label, command) in [
         (icon::X, tr!("window.close"), ViewportCommand::Close),
         (glyph, label, ViewportCommand::Maximized(!maximized)),
@@ -38,7 +38,7 @@ pub(crate) fn buttons(ui: &mut Ui) {
         ),
     ] {
         if ui
-            .add(Button::icon(glyph, label).small())
+            .add(Button::icon(glyph, label).small().width(32.0).height(32.0))
             .on_hover_text(label)
             .clicked()
         {

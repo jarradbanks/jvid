@@ -287,8 +287,7 @@ impl MediaBin {
         {
             self.library.location = Location::Bins;
         }
-        let row = egui::Layout::left_to_right(egui::Align::Center);
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), size::CONTROL), row, |ui| {
+        ui.horizontal_wrapped(|ui| {
             let mut view = usize::from(self.library.location != Location::All);
             let views = [tr!("bin.all_media"), tr!("bin.bins")];
             if ui
@@ -302,7 +301,18 @@ impl MediaBin {
                 };
                 self.library.draft = None;
             }
-            ui.menu_button(tr!("bin.filters"), |ui| {
+            let label = tr!("bin.filters");
+            let text =
+                ui.painter()
+                    .layout_no_wrap(label.into(), theme::body_strong(), color::ink());
+            let width = text.size().x + 2.0 * (space::button_pad() + 1.0);
+            let button = if width.ceil() <= ui.available_width() {
+                Button::secondary(label)
+            } else {
+                Button::icon(icon::SLIDERS, label).kind(ButtonKind::Secondary)
+            };
+            let filters = ui.add(button).on_hover_text(label);
+            egui::Popup::menu(&filters).show(|ui| {
                 ui.checkbox(&mut self.library.favorites, tr!("bin.favorites"));
                 ui.checkbox(&mut self.library.missing, tr!("bin.missing"));
                 ui.separator();
@@ -334,7 +344,8 @@ impl MediaBin {
             return;
         };
         // Breadcrumb: Bins > Name. Bins goes back; media dropped on it leaves the bin.
-        ui.allocate_ui_with_layout(vec2(ui.available_width(), size::CONTROL), row, |ui| {
+        let row = egui::Layout::left_to_right(egui::Align::Center);
+        ui.allocate_ui_with_layout(vec2(ui.available_width(), CONTROL), row, |ui| {
             ui.spacing_mut().item_spacing.x = space::S4;
             let back = ui.add(Button::ghost(tr!("bin.bins")));
             if back.clicked() {

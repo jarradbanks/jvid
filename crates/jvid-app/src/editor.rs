@@ -1,4 +1,4 @@
-//! Compact geometry for the editing dock; application surfaces use j-ui's Soft profile.
+//! Compact geometry for dense editing surfaces alongside j-ui's Soft controls.
 
 pub(crate) mod panel;
 mod tool_button;
@@ -18,7 +18,7 @@ pub(crate) mod tokens {
 
     pub(crate) mod size {
         pub use j_ui::tokens::size::*;
-        pub const APP_BAR: f32 = 40.0;
+        pub const APP_BAR: f32 = j_ui::tokens::size::APP_BAR;
         pub const HEADER: f32 = 32.0;
         pub const CONTROL: f32 = 24.0;
         pub const SMALL_CONTROL: f32 = 20.0;
@@ -26,9 +26,9 @@ pub(crate) mod tokens {
     }
 
     pub(crate) mod radius {
-        pub const SMALL: u8 = 4;
-        pub const CONTROL: u8 = 6;
-        pub const PANEL: u8 = 8;
+        pub const SMALL: u8 = 6;
+        pub const CONTROL: u8 = 8;
+        pub const PANEL: u8 = 12;
         pub const DIALOG: u8 = 12;
     }
 }
@@ -92,13 +92,25 @@ fn fonts() -> FontDefinitions {
 }
 
 pub(crate) fn dock<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
-    theme::with_component_style(ComponentStyle::Current, || {
+    with_style(ui, ComponentStyle::Current, content)
+}
+
+pub(crate) fn soft<R>(ui: &mut Ui, content: impl FnOnce(&mut Ui) -> R) -> R {
+    with_style(ui, ComponentStyle::Soft, content)
+}
+
+fn with_style<R>(
+    ui: &mut Ui,
+    presentation: ComponentStyle,
+    content: impl FnOnce(&mut Ui) -> R,
+) -> R {
+    theme::with_component_style(presentation, || {
         // Preview pan, zoom and gestures are keyed by the caller's UI identity.
         let original = ui.style().clone();
-        let compact = theme::style();
+        let metrics = theme::style();
         let style = ui.style_mut();
-        style.text_styles = compact.text_styles;
-        style.spacing = compact.spacing;
+        style.text_styles = metrics.text_styles;
+        style.spacing = metrics.spacing;
         let output = content(ui);
         ui.set_style(original);
         output

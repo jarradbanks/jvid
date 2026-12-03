@@ -151,6 +151,10 @@ no_media = "inga video- eller ljudströmmar"
 unsupported_codec = "kodek som inte stöds: {codec}"
 
 [menu]
+clip_settings = "Klippinställningar"
+trimming = "Trimning"
+marks = "Markörer och intervall"
+annotations = "Anteckningar"
 reset_layout = "Återställ panellayout"
 project_tooltip = "Skapa, öppna och spara"
 new_project = "Nytt projekt"

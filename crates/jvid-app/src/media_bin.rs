@@ -12,6 +12,7 @@ use egui::{
     vec2,
 };
 use j_ui::theme::{self, icon};
+use j_ui::tokens::size::CONTROL;
 use j_ui::widgets::{Button, ButtonKind, Dropdown, TextInput, fit_text};
 use jvid_core::history::Command;
 use jvid_core::model::{AssetId, MediaAsset, Project, Text};
@@ -158,7 +159,7 @@ pub struct BinResponse {
 /// A bottom bar like the Media tab's: a wide button, then a `side_w` one at the right.
 /// Returns the bar's rects and the rect left above it.
 fn bottom_bar(rect: Rect, side_w: f32) -> (Rect, Rect, Rect) {
-    let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - size::CONTROL), rect.max);
+    let bar = Rect::from_min_max(pos2(rect.left(), rect.bottom() - CONTROL), rect.max);
     let above = rect.with_max_y(bar.top() - space::S8);
     let (wide, side) = bar.split_left_right_at_x(bar.right() - side_w - space::S4);
     (wide, side.with_min_x(side.right() - side_w), above)
@@ -360,57 +361,79 @@ impl MediaBin {
         // The selection action shares the existing footer, so selecting a second asset
         // never moves the tiles/rows under the pointer (including double-clicks and drags).
         let removing = self.selected_ids.len() > 1;
-        let solid_label = if removing {
-            tr!("bin.remove_selected")
-        } else {
-            tr!("bin.add_solid")
-        };
-        // 88 fits English; a longer translation widens it rather than spilling out.
-        let text_width = |label: &str| {
-            let galley =
+        let labels = [tr!("bin.add_solid"), tr!("bin.remove_selected")];
+        let solid_label = labels[usize::from(removing)];
+        let rect = crate::editor::soft(ui, |ui| {
+            let text_width = |label: &str| {
                 ui.painter()
-                    .layout_no_wrap(label.into(), theme::body_strong(), color::ink());
-            galley.size().x
-        };
-        let solid_w = (2.0 * space::S12 + text_width(solid_label))
-            .ceil()
-            .max(88.0);
-        let (bar, solid_bar, rect) = bottom_bar(ui.max_rect(), solid_w);
-        let import_label = tr!("action.import");
-        let import_width =
-            text_width(import_label) + size::ICON + space::S8 + 2.0 * (space::button_pad() + 1.0);
-        let import = if import_width > bar.width() {
-            Button::icon(icon::PLUS, import_label).kind(ButtonKind::Secondary)
-        } else {
-            Button::secondary(import_label).with_icon(icon::PLUS)
-        };
-        let import = ui
-            .put(bar, import.width(bar.width()))
-            .on_hover_text(import_label);
-        crate::app::tutorial::anchor(ui.ctx(), "media.import", import.rect);
-        out.import |= import.clicked();
-        let solid = Button::secondary(solid_label).width(solid_w);
-        if ui.put(solid_bar, solid).clicked() {
-            out.command = if removing {
-                self.remove_selected(project)
-            } else {
-                Some(Command::AddSolid {
-                    name: tr!("bin.solid_name").into(),
-                    color: [0.0, 0.0, 0.0, 1.0],
-                })
+                    .layout_no_wrap(label.into(), theme::body_strong(), color::ink())
+                    .size()
+                    .x
             };
-        }
+            let pad = 2.0 * (space::button_pad() + 1.0);
+            let button_width = |label| (pad + text_width(label)).ceil().max(88.0);
+            let bounds = ui.max_rect();
+            let stack = labels
+                .map(button_width)
+                .into_iter()
+                .any(|width| width + CONTROL + space::S4 > bounds.width());
+            let (bar, solid_bar, rect) = if stack {
+                let solid = bounds.with_min_y(bounds.bottom() - CONTROL);
+                let import = solid.translate(vec2(0.0, -CONTROL - space::S4));
+                (import, solid, bounds.with_max_y(import.top() - space::S8))
+            } else {
+                bottom_bar(bounds, button_width(solid_label))
+            };
+            let import_label = tr!("action.import");
+            let import_width = text_width(import_label) + size::icon() + space::S8 + pad;
+            let import = if import_width.ceil() > bar.width() {
+                Button::icon(icon::PLUS, import_label).kind(ButtonKind::Secondary)
+            } else {
+                Button::secondary(import_label).with_icon(icon::PLUS)
+            };
+            let import = ui
+                .put(bar, import.width(bar.width().floor()))
+                .on_hover_text(import_label);
+            crate::app::tutorial::anchor(ui.ctx(), "media.import", import.rect);
+            out.import |= import.clicked();
+            let solid = Button::secondary(solid_label).width(solid_bar.width().floor());
+            if ui.put(solid_bar, solid).clicked() {
+                out.command = if removing {
+                    self.remove_selected(project)
+                } else {
+                    Some(Command::AddSolid {
+                        name: tr!("bin.solid_name").into(),
+                        color: [0.0, 0.0, 0.0, 1.0],
+                    })
+                };
+            }
+            rect
+        });
         ui.scope_builder(UiBuilder::new().max_rect(rect), |ui| {
             ui.spacing_mut().item_spacing = vec2(space::S4, space::S8);
-            let row = egui::Layout::left_to_right(egui::Align::Min);
-            ui.with_layout(row, |ui| {
-                let sort_w = 96.0;
-                let search_w = rect.width() - sort_w - 2.0 * size::CONTROL - 3.0 * space::S4;
-                ui.add(TextInput::search(&mut self.query).width(search_w.max(48.0)));
-                ui.add(Dropdown::new(&mut self.sort, &sorts()).width(sort_w));
-                view_toggle(ui, &mut self.list);
+            crate::editor::soft(ui, |ui| {
+                ui.spacing_mut().item_spacing = vec2(space::S4, space::S8);
+                ui.horizontal(|ui| {
+                    let fields = rect.width() - 2.0 * CONTROL - 3.0 * space::S4;
+                    let sort_w = (fields - 48.0).min(96.0);
+                    let width = fields - sort_w;
+                    let label = j_ui::tr!(j_ui::i18n::CATALOG, "input.search");
+                    let text =
+                        ui.painter()
+                            .layout_no_wrap(label.into(), theme::body(), color::ink());
+                    let hint_width =
+                        text.size().x + size::icon() + space::S8 + 2.0 * (space::field_pad() + 1.0);
+                    let hint = if hint_width <= width { label } else { "" };
+                    let search = ui
+                        .add(TextInput::search(&mut self.query).width(width).hint(hint))
+                        .on_hover_text(label);
+                    ui.ctx()
+                        .accesskit_node_builder(search.id, |node| node.set_label(label));
+                    ui.add(Dropdown::new(&mut self.sort, &sorts()).width(sort_w));
+                    view_toggle(ui, &mut self.list);
+                });
+                self.library_controls(ui, project, out);
             });
-            self.library_controls(ui, project, out);
 
             let assets = self
                 .library
@@ -452,15 +475,15 @@ impl MediaBin {
                         self.library.keymap = keymap;
                     }
                 } else {
-                    out.import |= j_ui::empty_state::EmptyState::new(
+                    let empty = j_ui::empty_state::EmptyState::new(
                         icon::FOLDER,
                         tr!("empty.media"),
                         tr!("bin.empty"),
                     )
-                    .primary_action(tr!("empty.import_media"))
-                    .show(ui)
-                    .action
-                    .is_some_and(|r| r.clicked());
+                    .primary_action(tr!("empty.import_media"));
+                    out.import |= crate::editor::soft(ui, |ui| empty.show(ui))
+                        .action
+                        .is_some_and(|r| r.clicked());
                 }
                 return;
             }
@@ -1392,10 +1415,14 @@ impl MediaBin {
         let dir = crate::effects::dir();
         let reveal_w = 136.0;
         let (bar, reveal_bar, rect) = bottom_bar(ui.max_rect(), reveal_w);
-        let new = Button::secondary(tr!("bin.new_effect"))
-            .with_icon(icon::PLUS)
-            .width(bar.width());
-        if ui.put(bar, new).clicked()
+        let (new, open) = crate::editor::soft(ui, |ui| {
+            let new = Button::secondary(tr!("bin.new_effect"))
+                .with_icon(icon::PLUS)
+                .width(bar.width());
+            let open = Button::secondary(tr!("bin.open_effects")).width(reveal_w);
+            (ui.put(bar, new), ui.put(reveal_bar, open))
+        });
+        if new.clicked()
             && let Some(dir) = &dir
         {
             match crate::effects::create(dir) {
@@ -1403,8 +1430,7 @@ impl MediaBin {
                 Err(e) => tracing::warn!("effects: can't create a new effect: {e}"),
             }
         }
-        let open = Button::secondary(tr!("bin.open_effects")).width(reveal_w);
-        if ui.put(reveal_bar, open).clicked()
+        if open.clicked()
             && let Some(dir) = &dir
         {
             // `reveal` opens a file's folder; any child of the folder works.
@@ -1832,7 +1858,7 @@ mod tests {
         let (new, reveal, fx_above) = bottom_bar(panel, 136.0);
         assert_eq!(above, fx_above);
         assert_eq!((import.min, solid.max), (new.min, reveal.max));
-        assert_eq!(import.height(), size::CONTROL);
+        assert_eq!(import.height(), CONTROL);
         assert_eq!(new.height(), reveal.height());
         assert_eq!(reveal.left() - new.right(), solid.left() - import.right());
     }

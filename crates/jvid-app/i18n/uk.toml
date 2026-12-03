@@ -151,6 +151,10 @@ no_media = "немає відео- й аудіопотоків"
 unsupported_codec = "непідтримуваний кодек: {codec}"
 
 [menu]
+clip_settings = "Параметри кліпу"
+trimming = "Обрізання"
+marks = "Позначки й діапазони"
+annotations = "Анотації"
 reset_layout = "Скинути розташування панелей"
 project_tooltip = "Створити, відкрити й зберегти"
 new_project = "Новий проєкт"

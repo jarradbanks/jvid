@@ -151,6 +151,10 @@ no_media = "nessun flusso video o audio"
 unsupported_codec = "codec non supportato: {codec}"
 
 [menu]
+clip_settings = "Impostazioni clip"
+trimming = "Ritaglio"
+marks = "Marcatori e intervalli"
+annotations = "Annotazioni"
 reset_layout = "Ripristina disposizione pannelli"
 project_tooltip = "Crea, apri e salva"
 new_project = "Nuovo progetto"
