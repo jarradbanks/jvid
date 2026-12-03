@@ -6,11 +6,15 @@ shared visual rules are maintained in Home, and widgets/tokens in j-ui.
 
 ## Current implementation
 
-jvid currently pins j-ui v0.2.0. Keep its compact Inter typography, tabular
-figures, 24pt controls and editor-specific layout while refining it. Lucide
-comes from j-ui’s icon font and `widgets::paint_icon`; all visible strings use
-the existing localisation catalog. A different app’s font/density is not a
-reason to restyle this editor.
+jvid pins j-ui and j-update to `0989e9b67a38a611f584a4ad3edc7de7591f1248`,
+the suite's Soft revision. Inter and tabular figures remain throughout. The
+action bar, Welcome, dialogs, Media actions and filters, Inspector and timeline
+tool rail use Soft controls (14pt text and 36pt controls, with 32pt window
+buttons). The action bar and Welcome use the purple jvid mark on the surface.
+Welcome's frame-rate selector spans the width of its preset grid.
+Lucide comes from j-ui's icon font and `widgets::paint_icon`, with a local
+Lucide subset for minimize, maximize and restore. All visible strings use
+the existing localisation catalog.
 
 ## Overview
 
@@ -18,15 +22,15 @@ reason to restyle this editor.
 
 jvid is a quiet frame around the footage. It has the standard pro-editor layout and conventions, with a calm, precise finish: neutral dark surfaces, thin borders, subtle rounded corners, clean inputs, one typeface and one blue accent. The chrome steps back so the picture is the brightest, most colourful thing on screen, and the polish shows in the details: exact alignment, consistent spacing, real hover and focus states, and numbers that don't jitter.
 
-Density is compact (12px text, 24px controls) to fit as much timeline on screen as possible. Panels sit where pro editors expect them, so an editor knows where everything is before they notice anything about the style.
+View selectors and timeline lanes keep their compact density.
 
 The usual scene is an evening at a desk after a gaming session, or a screen recording made beside the app, often in a dim room. So the UI is dark, the viewer is neutral black, and colour in the chrome is spent only on meaning.
 
 Two looks have been tried and rejected: warm greys with an amber accent felt generic, and a Y2K tech-graphic direction (cut corners, wide capitals, acid accent) was too stylised.
 
 **Key Characteristics:**
-- Neutral, faintly cool dark surfaces separated by thin borders and 4px gaps
-- Subtle rounding: 4px on small things, 6px on controls, 8px on panels
+- Neutral, faintly cool dark surfaces with single-pixel dock dividers
+- Square dock sections and soft rounding on controls and floating surfaces
 - One header height for every panel, so header lines run straight across the window
 - Inter for everything, with tabular figures so numbers hold still
 - One blue accent for focus, selection, the playhead and the primary action
@@ -41,29 +45,42 @@ Two looks have been tried and rejected: warm greys with an amber accent felt gen
 Every clip colour carries Ink clip names at 4.8:1 or better, and none sits close enough to the accent blue to be mistaken for selection. A new clip colour has to clear 4.5:1 against Ink.
 
 ## Theme files
-Every value above is the Dark theme. Light and High Contrast are the other built-ins, and Edit > Preferences > General picks between them and any theme files.
+The colour values above describe the Dark theme. Light and High Contrast are the other built-ins, and Edit > Preferences > General picks between them and any theme files.
 
 - **Themes folder:** `themes` in the platform config folder (`~/.config/jvid/themes` on Linux, `%APPDATA%\jvid\config\themes` on Windows). It's created on first run holding Warm Dark and Soft Light, which double as commented templates, and Preferences has an Open Themes Folder button. A file deleted from it stays deleted.
 - **Theme files:** one `.toml` per theme, named in Title Case after its file (`nord-night.toml` is Nord Night). Each line sets one token as `"#RRGGBB"`, and a token left out takes its Dark value. A misspelt key or a bad hex is an error, shown on that theme's card in Preferences. Saving the chosen file reloads it without a restart.
-- **Token keys:** `blue`, `light_blue`, `red`, `amber`, `green`, `ground`, `panel`, `raised`, `field`, `border`, `border_strong`, `ink`, `ink_2`, `ink_3`, `ink_4`. In code each is `color::<key>()`; nothing else paints chrome.
+- **Token keys:** `blue`, `blue_hover`, `blue_soft`, `light_blue`, `red`, `red_soft`,
+  `amber`, `amber_soft`, `green`, `green_soft`, `ground`, `panel`, `raised`, `field`, `border`, `border_strong`, `ink`, `ink_2`, `ink_3`, `ink_4`. In code each is `color::<key>()`; nothing else paints chrome.
 - **`ink_2` and `ink_4`:** the second and fourth steps of the ink scale. `ink_2` is Ink 2 (secondary text, labels, icons at rest). `ink_4` is Ink 4, for disabled text and icons only, so unlike `ink` and `ink_3`, which must reach 4.5:1 on `panel`, it may fall below that; keep it visibly fainter than `ink_3`. Clip colours and Viewer are fixed and aren't theme tokens.
 
 ## Layout
 
-Panels sit in the standard editor layout: media bin on the left, preview in the centre, inspector on the right, and the timeline across the bottom, all under a 40px app bar. Docking can rearrange them, and every rule below holds in any arrangement. Units are egui points; every edge lands on a whole physical pixel at every UI scale.
+The undecorated window keeps native drag, maximize, minimize, close and edge
+resize operations. Both Welcome and the editor show window controls. Close
+requests pass through the existing dirty-project and recording-finalization
+handler. The first launch starts maximized and subsequent launches restore the
+saved window state. Long project names truncate within the action bar and
+retain their full accessible name and tooltip. Menus open below the bar, and all
+File and Edit commands fit at the minimum size using compact rows and submenus.
+The minimum inner window size is 960×600 points at every DPI scale.
+
+Panels sit in the standard editor layout: media bin on the left, preview in the centre, inspector on the right, and the timeline across the bottom, all under a 56px app bar. Docking can rearrange them, and every rule below holds in any arrangement. Units are egui points; every edge lands on a whole physical pixel at every UI scale.
 
 
 | Size | Value | Used for |
 | --- | --- | --- |
-| App bar | 40px | The window's top bar |
-| Header | 32px | Every panel header and tab bar, inspector section heads, the preview's transport row |
+| App bar | 56px | The window's top bar |
+| Header | 32px | Dock strips and view headers |
+| Transport | 44px | Preview controls, with a separate 32px timecode row at narrow widths |
 | Ruler | 24px | The timeline ruler and the corner cell beside it |
 | Marker lane | 16px | The Markers lane directly above the timeline ruler |
-| Control | 24px | Buttons, inputs, dropdowns, tab pills, list rows, menu rows, inspector property rows |
-| Tab | up to 160px | Tab width; tabs share the header equally up to this, at least 64px |
+| Soft control | 36px | Action bar, Welcome, Media actions and filters, Preview controls and framing actions, Inspector rows and section heads, timeline rail and Add Track |
+| Compact control | 24px | View-selector pills, list rows and menu rows |
+| View tab | up to 160px | View tabs share the header equally up to this, at least 64px |
 | Small control | 20px | Track-header toggles |
-| Icon | 16px | Every glyph, centred in its control |
-| Gutter | 4px | Between panels, and between panels and the window edge |
+| Icon | 16px compact, 18px Soft | Glyphs centred in their controls |
+| Dock divider | 1 physical pixel | Shared edge and resize handle between docked panels |
+| Outer inset | 4px | Left, right and bottom edges of the editor dock |
 | Inset | 12px | Left and right padding inside a panel and its header |
 | Track header | 160px | Width of the timeline's track-header column |
 | Track | 40px | Default lane height; resizable from 24 to 120 in 4px steps |
@@ -71,9 +88,9 @@ Panels sit in the standard editor layout: media bin on the left, preview in the 
 | Panel minimum | 240px | Narrowest a docked panel may get |
 
 ### Named Rules
-**The One Header Line Rule.** Every dock group starts with a 32px tab strip and a 1px Border divider. Panels side by side start at the same y, so their strips, dividers and title baselines line up. Even a single panel keeps its dock tab visible and draggable. Editing controls never share the dock drag target: Timeline's tools sit in a 32px left rail below the strip, beside the track headers, and Render Queue's actions sit in a separate 32px toolbar inside its panel. The rail groups selection, razor and text tools above snapping and linking, with zoom controls below; short panels put the remaining actions in an overflow menu. Media, Preview and Inspector keep their view selectors inside the panel as well; an empty Inspector and Transcript need no second title row. Search and filters stay in the content. Standalone panels outside the editor dock retain their title or view header.
+**The One Header Line Rule.** Every dock group starts with a 32px tab strip and a 1px Border divider. Panels side by side start at the same y, so their strips, dividers and title baselines line up. Even a single panel keeps its dock tab visible and draggable. Timeline's tools sit centred in a 44px left rail below the strip, beside the track headers. Render Queue's actions sit in a separate 32px toolbar inside its panel. The rail groups selection, razor and text tools above snapping and linking, with zoom controls below. Short panels put the remaining actions in an overflow menu. Media, Preview and Inspector keep their view selectors inside the panel. Search and filters stay in the content. Standalone panels outside the editor dock retain their title or view header.
 
-**The Rows Face Each Other Rule.** Rows that sit side by side line up. The timeline ruler and its corner cell are one 24px row. Each track header is exactly as tall as its lane and starts at the same y. Inspector section heads use the 32px header height, so a fully collapsed inspector reads as a stack of headers.
+**The Rows Face Each Other Rule.** Rows that sit side by side line up. The timeline ruler and its corner cell are one 24px row. Each track header is exactly as tall as its lane and starts at the same y.
 
 
 
@@ -84,19 +101,21 @@ Acceptance criteria for `j-ui` and the app shell, run as egui_kittest snapshot t
 - Render the default layout at 1280×720 and 1920×1080, at 100% and 150% scale. In each row of panels, every header divider is at the same y and every header label's baseline is at the same y.
 - Switch a panel between one view and several tabs. Its header height and label position don't move.
 - Sample along each divider and border: no line is wider than 1 physical pixel.
-- Measure the left edge of the first text or icon in every panel: it is 12px from the panel edge.
+- Dock titles are centred and the active tab meets the strip edges. Ordinary panel content uses the 12px inset.
 
 ## Editor components
 
 ### Panels, headers and tabs
-- **Panel:** Panel fill, 1px Border, 8px radius. A panel with keyboard focus swaps its border to Blue, because focus decides what shortcuts do.
+- **Panel:** Docked panels meet at square edges with one shared divider. The panel that owns keyboard shortcuts uses a Blue line below its dock strip.
 - **Header:** a 32px row with a Border divider at its bottom.
-- **Tabs:** a panel's tabs fill its header. The group runs from 4px in on the left to the header actions, or to 4px from the right edge, and the tabs share that width equally, 4px apart, up to 160px each. Side panels (Media, Inspector) drop the cap and share the full width. A wide panel such as the preview keeps its tabs at 160px, left-aligned. Each tab is a 24px pill centred vertically in the header (4px above and below), with its Body Strong label centred in the pill. Active: Ink text on Raised. Inactive: Ink 3, turning Ink 2 on hover. Tabs that would shrink below 64px move into a chevron menu at the end of the group.
-- **Dock tabs:** the same 32px strip, 24px controls, 4px inset and spacing, Body Strong labels, Raised active fill and muted inactive text. Labels truncate to keep each tab at most 160px and never smaller than 64px, including the optional panel's separate 24px close target. Overflow uses a horizontal scrollbar and wheel scrolling. Light Blue drop targets preview grouping or a split. The editor keeps tabs docked in its main window; core panels cannot close. View-selector tabs inside panels still use the chevron overflow menu above.
+- **Tabs:** a panel's tabs fill its header. The group runs from 4px in on the left to the header actions, or to 4px from the right edge, and the tabs share that width equally, 4px apart, up to 160px each. Side panels (Media, Inspector) drop the cap and share the full width. A wide panel such as the preview keeps its tabs at 160px, left-aligned. Each tab is a 24px pill centred vertically in the header (4px above and below), with its Body Strong label centred in the pill. Active tabs use Ink on the Soft selection fill. Inactive tabs use Ink 2. Tabs that would shrink below 64px move into a chevron menu at the end of the group.
+- **Dock tabs** fill the square 32px strip edge to edge with centred labels. Active tabs use Raised. Grouped tabs share the strip equally down to 64px, then scroll. Labels truncate inside each tab, including room for the optional panel's separate 24px close target.
 - **Actions:** 24px icon buttons at the right, 4px apart.
 
 ### Inspector rows
-A 72px label column (Body, Ink 2), then inputs 4px apart, then a keyframe toggle at the right edge: an 8px diamond in a 20px hit area. Rows are 24px tall and 4px apart. Section heads use the 32px header row: Body Strong in Ink, a chevron, and reset and keyframe-all buttons on the right.
+A 72px label column (Body, Ink 2), then inputs 4px apart, then a keyframe toggle at the right edge with an 8px diamond in a 20px hit area. Rows and section heads are 36px tall. Section heads contain the title, a chevron, and reset and keyframe-all buttons on the right.
+
+The Add Mask menu matches the trigger width and uses centred Soft action rows.
 
 ### Clips
 - **Shape:** the lane height minus 2px at top and bottom, 4px radius, with 2px between adjacent clips, so every edit point shows.
@@ -112,6 +131,8 @@ A 72px label column (Body, Ink 2), then inputs 4px apart, then a keyframe toggle
 
 ### Track headers
 A 160px column on Panel. The track ID (V1, A1) in Body Strong and Ink, the name in Body and Ink 2, then 20px ghost toggles (lock, hide or mute, solo). A toggle that's on shows Ink on Raised; solo uses an Amber fill, because it silences everything else.
+
+The 36px Add Track button fills the column inside its 4px side insets. Its menu aligns to the button and uses centred Soft action rows. The button scrolls with the track headers.
 
 ### Motion and state
 - Hover and press colours fade over 100ms. Menus, popovers, dialogs and toasts open over 150ms (ease-out, opacity plus a 4px slide) and close over 100ms. Docking and resizing don't animate. The playhead and timeline never ease, because they report time.

@@ -7,8 +7,8 @@ use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::editor::panel::Panel;
 use egui::{Rect, TextureHandle, Ui, pos2, vec2};
-use j_ui::panel::Panel;
 use j_ui::theme::icon;
 use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{Button, Checkbox, DragField, State, TextInput};
@@ -765,7 +765,7 @@ mod tests {
             .with_size([width, 640.0])
             .build_ui_state(
                 move |ui, state: &mut (History, HighlightReview)| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     if ui.input(|i| i.pointer.any_pressed()) {

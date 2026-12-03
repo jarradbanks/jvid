@@ -151,6 +151,10 @@ no_media = "aucun flux vidéo ni audio"
 unsupported_codec = "codec non pris en charge : {codec}"
 
 [menu]
+clip_settings = "Réglages du clip"
+trimming = "Rognage"
+marks = "Repères et plages"
+annotations = "Annotations"
 reset_layout = "Réinitialiser la disposition des panneaux"
 project_tooltip = "Créer, ouvrir et enregistrer"
 new_project = "Nouveau projet"
@@ -1380,3 +1384,9 @@ unavailable = "Modification indisponible ici"
 
 [debug]
 audio_disabled = "Les périphériques audio sont désactivés pendant les sessions de débogage."
+
+[window]
+close = "Fermer"
+minimize = "Réduire"
+maximize = "Agrandir"
+restore = "Restaurer"

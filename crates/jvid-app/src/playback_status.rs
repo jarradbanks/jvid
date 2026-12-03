@@ -227,7 +227,7 @@ mod tests {
         };
         let mut h = Harness::builder().with_size([240.0, 120.0]).build_ui_state(
             move |ui, (proxies, failed, retry): &mut (bool, bool, Vec<PathBuf>)| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 let jobs = if *failed { &jobs[..] } else { &[] };
@@ -312,7 +312,7 @@ mod tests {
                 .with_size([360.0, 540.0])
                 .wgpu()
                 .build_ui(move |ui| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     ui.horizontal(|ui| {

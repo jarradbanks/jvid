@@ -263,155 +263,158 @@ impl Silence {
                     .inner_margin(space::S16),
             )
             .show(ui.ctx(), |ui| {
-                ui.set_width(320.0_f32.min(ui.ctx().content_rect().width() - 48.0));
-                ui.label(egui::RichText::new(tr!("silence.title")).font(theme::headline()));
-                ui.add_space(space::S8);
-                let mut changed = false;
-                egui::ScrollArea::vertical()
-                    .max_height((ui.ctx().content_rect().height() - 160.0).max(0.0))
-                    .min_scrolled_height(0.0)
-                    .auto_shrink([false, true])
-                    .show(ui, |ui| {
-                        changed = self.sources.show(ui, seq, &self.selected, true);
-                        if changed {
-                            self.clips = self
-                                .sources
-                                .clips(seq, &self.selected, true)
-                                .iter()
-                                .map(|c| c.id)
-                                .collect();
-                        }
-                        let label_width = [
-                            tr!("silence.threshold"),
-                            tr!("silence.min_len"),
-                            tr!("silence.padding"),
-                            tr!("silence.speed"),
-                        ]
-                        .map(|label| {
-                            ui.painter()
-                                .layout_no_wrap(
-                                    label.to_owned(),
-                                    theme::body(),
-                                    ui.visuals().text_color(),
-                                )
-                                .size()
-                                .x
-                        })
-                        .into_iter()
-                        .fold(0.0_f32, f32::max)
-                        .min((ui.available_width() - 108.0).max(40.0));
-                        egui::Grid::new("silence_grid")
-                            .min_col_width(0.0)
-                            .spacing([space::S12, space::S4])
-                            .show(ui, |ui| {
-                                let rows = [
-                                    (
-                                        tr!("silence.threshold"),
-                                        &mut self.threshold,
-                                        tr!("silence.db_suffix"),
-                                        -80.0..=-10.0,
-                                        0,
-                                        0.25,
-                                    ),
-                                    (
-                                        tr!("silence.min_len"),
-                                        &mut self.min_len,
-                                        tr!("silence.seconds_suffix"),
-                                        0.1..=30.0,
-                                        2,
-                                        0.02,
-                                    ),
-                                    (
-                                        tr!("silence.padding"),
-                                        &mut self.pad,
-                                        tr!("silence.seconds_suffix"),
-                                        0.0..=2.0,
-                                        2,
-                                        0.01,
-                                    ),
-                                ];
-                                for (label, v, suffix, range, decimals, speed) in rows {
-                                    field_label(ui, label_width, label);
-                                    let response = ui.add(
-                                        DragField::new(v)
-                                            .suffix(suffix)
-                                            .range(range)
-                                            .decimals(decimals)
-                                            .speed(speed)
+                crate::editor::dock(ui, |ui| {
+                    ui.set_width(320.0_f32.min(ui.ctx().content_rect().width() - 48.0));
+                    ui.label(egui::RichText::new(tr!("silence.title")).font(theme::headline()));
+                    ui.add_space(space::S8);
+                    let mut changed = false;
+                    egui::ScrollArea::vertical()
+                        .max_height((ui.ctx().content_rect().height() - 160.0).max(0.0))
+                        .min_scrolled_height(0.0)
+                        .auto_shrink([false, true])
+                        .show(ui, |ui| {
+                            changed = self.sources.show(ui, seq, &self.selected, true);
+                            if changed {
+                                self.clips = self
+                                    .sources
+                                    .clips(seq, &self.selected, true)
+                                    .iter()
+                                    .map(|c| c.id)
+                                    .collect();
+                            }
+                            let label_width = [
+                                tr!("silence.threshold"),
+                                tr!("silence.min_len"),
+                                tr!("silence.padding"),
+                                tr!("silence.speed"),
+                            ]
+                            .map(|label| {
+                                ui.painter()
+                                    .layout_no_wrap(
+                                        label.to_owned(),
+                                        theme::body(),
+                                        ui.visuals().text_color(),
+                                    )
+                                    .size()
+                                    .x
+                            })
+                            .into_iter()
+                            .fold(0.0_f32, f32::max)
+                            .min((ui.available_width() - 108.0).max(40.0));
+                            egui::Grid::new("silence_grid")
+                                .min_col_width(0.0)
+                                .spacing([space::S12, space::S4])
+                                .show(ui, |ui| {
+                                    let rows = [
+                                        (
+                                            tr!("silence.threshold"),
+                                            &mut self.threshold,
+                                            tr!("silence.db_suffix"),
+                                            -80.0..=-10.0,
+                                            0,
+                                            0.25,
+                                        ),
+                                        (
+                                            tr!("silence.min_len"),
+                                            &mut self.min_len,
+                                            tr!("silence.seconds_suffix"),
+                                            0.1..=30.0,
+                                            2,
+                                            0.02,
+                                        ),
+                                        (
+                                            tr!("silence.padding"),
+                                            &mut self.pad,
+                                            tr!("silence.seconds_suffix"),
+                                            0.0..=2.0,
+                                            2,
+                                            0.01,
+                                        ),
+                                    ];
+                                    for (label, v, suffix, range, decimals, speed) in rows {
+                                        field_label(ui, label_width, label);
+                                        let response = ui.add(
+                                            DragField::new(v)
+                                                .suffix(suffix)
+                                                .range(range)
+                                                .decimals(decimals)
+                                                .speed(speed)
+                                                .width(96.0),
+                                        );
+                                        if label == tr!("silence.threshold") {
+                                            crate::app::tutorial::anchor(
+                                                ui.ctx(),
+                                                "silence.threshold",
+                                                response.rect,
+                                            );
+                                        }
+                                        ui.end_row();
+                                    }
+                                });
+                            ui.add_space(space::S8);
+                            ui.label(
+                                egui::RichText::new(tr!("silence.speed_up"))
+                                    .font(theme::body_strong()),
+                            );
+                            egui::Grid::new("silence_speed")
+                                .min_col_width(0.0)
+                                .spacing([space::S12, space::S4])
+                                .show(ui, |ui| {
+                                    field_label(ui, label_width, tr!("silence.speed"));
+                                    ui.add(
+                                        DragField::new(&mut self.speed)
+                                            .suffix("%")
+                                            .range(110.0..=10000.0)
+                                            .decimals(0)
+                                            .speed(5.0)
                                             .width(96.0),
                                     );
-                                    if label == tr!("silence.threshold") {
-                                        crate::app::tutorial::anchor(
-                                            ui.ctx(),
-                                            "silence.threshold",
-                                            response.rect,
-                                        );
-                                    }
                                     ui.end_row();
-                                }
-                            });
-                        ui.add_space(space::S8);
-                        ui.label(
-                            egui::RichText::new(tr!("silence.speed_up")).font(theme::body_strong()),
-                        );
-                        egui::Grid::new("silence_speed")
-                            .min_col_width(0.0)
-                            .spacing([space::S12, space::S4])
-                            .show(ui, |ui| {
-                                field_label(ui, label_width, tr!("silence.speed"));
-                                ui.add(
-                                    DragField::new(&mut self.speed)
-                                        .suffix("%")
-                                        .range(110.0..=10000.0)
-                                        .decimals(0)
-                                        .speed(5.0)
-                                        .width(96.0),
-                                );
-                                ui.end_row();
-                            });
-                    });
-                ui.add_space(space::S8);
-                let spans = if !changed && settings == self.settings() {
-                    spans
-                } else {
-                    None
-                };
-                let found = spans.map(|s| {
-                    let total: i64 = s.iter().map(|(_, a, b)| (*b - *a).0).sum();
-                    let seconds = format!("{:.1}", total as f64 / FLICKS_PER_SECOND as f64);
-                    match s.len() {
-                        0 => tr!("silence.none").to_owned(),
-                        n => trn!("silence.found", n, seconds = seconds),
-                    }
-                });
-                ui.label(found.unwrap_or_else(|| tr!("silence.reading").to_owned()));
-                ui.add_space(space::S16);
-                let any = spans.is_some_and(|s| !s.is_empty());
-                let state = if any { State::Live } else { State::Disabled };
-                let actions = action_footer(
-                    ui,
-                    [
-                        Button::secondary(tr!("prompt.cancel")),
-                        Button::secondary(tr!("silence.speed_up")).state(state),
-                        Button::primary(tr!("silence.cut")).state(state),
-                    ],
-                );
-                crate::app::tutorial::anchor(ui.ctx(), "silence.cut", actions[2].rect);
-                if actions[0].clicked() {
-                    open = false;
-                }
-                for (i, tip, speed) in [
-                    (1, tr!("silence.speed_up_tooltip"), Some(self.speed / 100.0)),
-                    (2, tr!("silence.cut_tooltip"), None),
-                ] {
-                    if actions[i].clone().on_hover_text(tip).clicked() {
-                        command = Some(Command::CutSpans {
-                            spans: spans.unwrap_or_default().to_vec(),
-                            speed,
+                                });
                         });
+                    ui.add_space(space::S8);
+                    let spans = if !changed && settings == self.settings() {
+                        spans
+                    } else {
+                        None
+                    };
+                    let found = spans.map(|s| {
+                        let total: i64 = s.iter().map(|(_, a, b)| (*b - *a).0).sum();
+                        let seconds = format!("{:.1}", total as f64 / FLICKS_PER_SECOND as f64);
+                        match s.len() {
+                            0 => tr!("silence.none").to_owned(),
+                            n => trn!("silence.found", n, seconds = seconds),
+                        }
+                    });
+                    ui.label(found.unwrap_or_else(|| tr!("silence.reading").to_owned()));
+                    ui.add_space(space::S16);
+                    let any = spans.is_some_and(|s| !s.is_empty());
+                    let state = if any { State::Live } else { State::Disabled };
+                    let actions = action_footer(
+                        ui,
+                        [
+                            Button::secondary(tr!("prompt.cancel")),
+                            Button::secondary(tr!("silence.speed_up")).state(state),
+                            Button::primary(tr!("silence.cut")).state(state),
+                        ],
+                    );
+                    crate::app::tutorial::anchor(ui.ctx(), "silence.cut", actions[2].rect);
+                    if actions[0].clicked() {
                         open = false;
                     }
-                }
+                    for (i, tip, speed) in [
+                        (1, tr!("silence.speed_up_tooltip"), Some(self.speed / 100.0)),
+                        (2, tr!("silence.cut_tooltip"), None),
+                    ] {
+                        if actions[i].clone().on_hover_text(tip).clicked() {
+                            command = Some(Command::CutSpans {
+                                spans: spans.unwrap_or_default().to_vec(),
+                                speed,
+                            });
+                            open = false;
+                        }
+                    }
+                });
             });
         if let Some(window) = window {
             crate::app::tutorial::anchor(ui.ctx(), "silence.dialog", window.response.rect);
@@ -918,7 +921,7 @@ mod tests {
                         .with_pixels_per_point(scale)
                         .build_ui_state(
                             move |ui, (s, command, open)| {
-                                if !j_ui::test_support::install_theme(ui, &mut fresh) && *open {
+                                if !crate::test_util::install_theme(ui, &mut fresh) && *open {
                                     let at = ui.ctx().content_rect().max - egui::vec2(12.0, 12.0);
                                     let result = s.show(ui, at, p.sequence(), Some(&spans));
                                     if result.0.is_some() {
@@ -994,7 +997,7 @@ mod tests {
             .with_size([384.0, 420.0])
             .wgpu()
             .build_ui(move |ui| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                if !crate::test_util::install_theme(ui, &mut fresh) {
                     let at = ui.ctx().content_rect().max - egui::vec2(16.0, 16.0);
                     silence.show(ui, at, p.sequence(), Some(&spans));
                 }

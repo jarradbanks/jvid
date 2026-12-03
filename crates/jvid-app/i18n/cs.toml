@@ -151,6 +151,10 @@ no_media = "žádný video ani zvukový stream"
 unsupported_codec = "nepodporovaný kodek: {codec}"
 
 [menu]
+clip_settings = "Nastavení klipu"
+trimming = "Ořezávání"
+marks = "Značky a rozsahy"
+annotations = "Anotace"
 reset_layout = "Obnovit rozložení panelů"
 project_tooltip = "Vytvořit, otevřít a uložit"
 new_project = "Nový projekt"
@@ -1376,3 +1380,9 @@ unavailable = "Úprava zde není dostupná"
 
 [debug]
 audio_disabled = "Zvuková zařízení jsou během ladění vypnutá."
+
+[window]
+close = "Zavřít"
+minimize = "Minimalizovat"
+maximize = "Maximalizovat"
+restore = "Obnovit velikost"

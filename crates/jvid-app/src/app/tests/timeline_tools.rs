@@ -53,7 +53,7 @@ fn text_tool_click_creates_and_edits_one_real_clip_with_separate_undo_steps() {
     assert_eq!(h.state().timeline.tool(), Tool::Text);
     let canvas = h
         .get_all_by_label("Text Tool")
-        .find(|n| n.rect().width() > 32.0)
+        .find(|n| n.rect().width() > j_ui::tokens::size::CONTROL)
         .unwrap()
         .rect();
     let at = canvas.center();
@@ -112,7 +112,7 @@ fn text_tool_clip_shows_at_a_playhead_at_or_past_the_sequence_end() {
         h.run();
         let at = h
             .get_all_by_label("Text Tool")
-            .find(|n| n.rect().width() > 32.0)
+            .find(|n| n.rect().width() > j_ui::tokens::size::CONTROL)
             .unwrap()
             .rect()
             .center();
@@ -149,7 +149,7 @@ fn program_effect_drop_takes_priority_over_the_active_text_tool() {
     assert_eq!(h.state().timeline.tool(), Tool::Text);
     let at = h
         .get_all_by_label("Text Tool")
-        .find(|node| node.rect().width() > 32.0)
+        .find(|node| node.rect().width() > j_ui::tokens::size::CONTROL)
         .unwrap()
         .rect()
         .center();
@@ -178,6 +178,8 @@ fn each_preset_adds_a_selected_styled_editable_clip_at_the_playhead() {
         h.state_mut().timeline.seek(Time(3 * S));
         h.state_mut().bin.tab = 2;
         let before = h.state().history.project().clone();
+        h.run();
+        h.get_by_label(name).scroll_to_me();
         h.run();
         h.get_by_label(name).click();
         h.run();
@@ -261,7 +263,7 @@ fn text_tool_ignores_active_drag_payloads() {
     h.run();
     let canvas = h
         .get_all_by_label("Text Tool")
-        .find(|n| n.rect().width() > 32.0)
+        .find(|n| n.rect().width() > j_ui::tokens::size::CONTROL)
         .unwrap()
         .rect();
     let before = h.state().history.project().clone();
@@ -297,20 +299,26 @@ fn rail_marker_ruler_and_track_bounds_stay_separate_at_minimum_and_large_sizes()
                 .into();
             let marker = h.get_by_label(tr!("timeline.marker_lane")).rect();
             let lock = h.get_all_by_label("Lock").next().unwrap().rect();
+            let add_track = h.get_by_label(tr!("timeline.track")).rect();
+            assert_eq!(add_track.height(), j_ui::tokens::size::CONTROL);
+            assert!((add_track.width() - (size::TRACK_HEADER - 2.0 * space::S4)).abs() <= 1.0);
+            assert!((add_track.right() + space::S4 - marker.left()).abs() <= 1.0);
             assert_eq!(marker.height(), 16.0);
             for r in &tools {
                 assert!(
                     panel.contains_rect(*r),
                     "{size:?} {scale}: {r:?} outside {panel:?}"
                 );
-                assert!(r.width() <= 24.1 && r.height() <= 24.1);
+                let side = j_ui::tokens::size::CONTROL;
+                assert!((r.width() - side).abs() < 0.1 && (r.height() - side).abs() < 0.1);
+                assert!((r.left() - panel.left() - space::S4).abs() < 1.0);
                 assert!(r.right() < lock.left() && r.right() < marker.left());
                 assert!(!r.intersects(marker) && !r.intersects(lock));
             }
             assert!(tools.windows(2).all(|w| w[0].bottom() < w[1].top()));
             assert!(lock.center().y > marker.bottom() + size::RULER);
             // The rail begins within the body immediately below the dock tab strip.
-            assert!((tools[0].top() - marker.top() - space::S4).abs() < 1.0);
+            assert!((tools[0].top() - panel.top() - size::HEADER - space::S4).abs() < 1.0);
             h.get_by_label("Text Tool").click();
             h.run();
             assert_eq!(h.state().timeline.tool(), Tool::Text);
@@ -332,6 +340,93 @@ fn rail_marker_ruler_and_track_bounds_stay_separate_at_minimum_and_large_sizes()
                     .is_some_and(|label| label.starts_with("Zoom to Fit"))
             }));
         }
+    }
+}
+
+#[test]
+fn track_and_program_menus_center_buttons_and_highlight_the_hovered_row() {
+    if !gpu() {
+        return;
+    }
+    let check_rows = |h: &mut Harness<'_, App>, labels: &[&str], ctx: &str| {
+        let first = h.get_by_label(labels[0]).rect();
+        for label in labels {
+            let rect = h.get_by_label(label).rect();
+            assert_eq!(rect.x_range(), first.x_range(), "{ctx} {label}");
+            assert_eq!(rect.height(), j_ui::tokens::size::CONTROL, "{ctx} {label}");
+            assert!(h.ctx.content_rect().contains_rect(rect), "{ctx} {label}");
+            let ink = h.output().shapes.iter().find_map(|shape| {
+                let egui::Shape::Text(text) = &shape.shape else {
+                    return None;
+                };
+                (text.galley.job.text == *label)
+                    .then(|| text.pos + text.galley.mesh_bounds.center().to_vec2())
+            });
+            let offset = ink.expect(label) - rect.center();
+            assert!(
+                offset.x.abs() <= 1.5 && offset.y.abs() <= 1.5,
+                "{ctx} {label} {offset:?}"
+            );
+        }
+        let at = |rect: Rect| Pos2::new(rect.left() + space::S8, rect.center().y);
+        let second = h.get_by_label(labels[1]).rect();
+        h.hover_at(Pos2::new(first.right() - space::S8, first.center().y));
+        h.run_steps(12);
+        let shot = Shot::take(h, ctx.into());
+        let sample = |pos: Pos2| shot.at(shot.px(pos.x), shot.px(pos.y));
+        assert!(
+            near(sample(at(first)), color::raised()),
+            "{ctx} {}: {:?}",
+            labels[0],
+            sample(at(first))
+        );
+        assert!(
+            near(sample(at(second)), color::panel()),
+            "{ctx} {}",
+            labels[1]
+        );
+    };
+
+    for (size, scale) in configs() {
+        let mut h = harness(size, scale);
+        let (history, _) = crate::framing::tests::fixture(1);
+        let name = history.project().assets()[0].display_name();
+        h.state_mut().history = history;
+        h.run();
+        let ctx = format!("{size:?} at {scale}x");
+
+        h.get_by_label("Track").click();
+        h.run();
+        check_rows(&mut h, &["Add Video Track", "Add Audio Track"], &ctx);
+        h.key_press(Key::Escape);
+        h.run();
+
+        let dock = &h.state().dock;
+        let path = dock.find_tab(&Tab::Preview).unwrap().node_path();
+        let at = dock.leaf(path).unwrap().rect.center();
+        h.hover_at(at);
+        h.run();
+        // Repaints must not turn the simulated click into a long press.
+        for pressed in [true, false] {
+            h.event(egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Default::default(),
+            });
+            h.step();
+        }
+        h.run();
+        check_rows(
+            &mut h,
+            &["Fit to Frame", "Fill Frame", "Stretch to Fit"],
+            &ctx,
+        );
+        assert!(
+            h.get_by_label("Fit to Frame").rect().width() <= crate::editor::tokens::size::PANEL_MIN
+        );
+        let heading = format!("V0 · {name}");
+        assert!(h.query_by_label(&heading).is_none(), "{ctx}");
     }
 }
 

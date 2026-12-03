@@ -153,6 +153,10 @@ no_media = "ビデオまたはオーディオのストリームがありませ�
 unsupported_codec = "未対応のコーデック：{codec}"
 
 [menu]
+clip_settings = "クリップ設定"
+trimming = "トリミング"
+marks = "マーカーと範囲"
+annotations = "注釈"
 reset_layout = "パネルの配置をリセット"
 project_tooltip = "新規作成、開く、保存"
 new_project = "新規プロジェクト"
@@ -1359,3 +1363,9 @@ unavailable = "ここでは編集できません"
 
 [debug]
 audio_disabled = "デバッグセッションではオーディオデバイスが無効になります。"
+
+[window]
+close = "閉じる"
+minimize = "最小化"
+maximize = "最大化"
+restore = "元に戻す"

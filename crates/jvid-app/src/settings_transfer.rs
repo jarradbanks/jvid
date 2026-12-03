@@ -433,7 +433,7 @@ mod tests {
         };
         let mut harness = builder.build_ui_state(
             |ui, history: &mut History| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 ui.painter().rect_filled(ui.max_rect(), 0.0, color::panel());

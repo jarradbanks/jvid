@@ -151,6 +151,10 @@ no_media = "нет видео- и аудиопотоков"
 unsupported_codec = "неподдерживаемый кодек: {codec}"
 
 [menu]
+clip_settings = "Настройки клипа"
+trimming = "Обрезка"
+marks = "Метки и диапазоны"
+annotations = "Аннотации"
 reset_layout = "Сбросить расположение панелей"
 project_tooltip = "Создать, открыть и сохранить"
 new_project = "Новый проект"
@@ -1385,3 +1389,9 @@ unavailable = "Редактирование здесь недоступно"
 
 [debug]
 audio_disabled = "Аудиоустройства отключены в сеансах отладки."
+
+[window]
+close = "Закрыть"
+minimize = "Свернуть"
+maximize = "Развернуть"
+restore = "Восстановить"

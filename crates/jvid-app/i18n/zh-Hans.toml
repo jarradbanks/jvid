@@ -158,6 +158,10 @@ no_media = "没有视频流或音频流"
 unsupported_codec = "不支持的编解码器：{codec}"
 
 [menu]
+clip_settings = "片段设置"
+trimming = "修剪"
+marks = "标记与范围"
+annotations = "注释"
 reset_layout = "重置面板布局"
 project_tooltip = "新建、打开和保存"
 new_project = "新建项目"
@@ -1390,3 +1394,9 @@ unavailable = "此处无法编辑"
 
 [debug]
 audio_disabled = "调试会话中已禁用音频设备。"
+
+[window]
+close = "关闭"
+minimize = "最小化"
+maximize = "最大化"
+restore = "还原"

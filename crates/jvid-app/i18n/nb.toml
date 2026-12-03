@@ -151,6 +151,10 @@ no_media = "ingen video- eller lydstrømmer"
 unsupported_codec = "kodeken støttes ikke: {codec}"
 
 [menu]
+clip_settings = "Klippinnstillinger"
+trimming = "Trimming"
+marks = "Markører og områder"
+annotations = "Merknader"
 reset_layout = "Tilbakestill paneloppsett"
 project_tooltip = "Nytt, åpne og lagre"
 new_project = "Nytt prosjekt"
@@ -1357,3 +1361,9 @@ unavailable = "Redigering er ikke tilgjengelig her"
 
 [debug]
 audio_disabled = "Lydenheter er deaktivert under feilsøkingsøkter."
+
+[window]
+close = "Lukk"
+minimize = "Minimer"
+maximize = "Maksimer"
+restore = "Gjenopprett"

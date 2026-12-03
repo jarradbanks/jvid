@@ -5,13 +5,13 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 
+use crate::editor::panel::Panel;
+use crate::editor::tokens::{color, radius, size, space};
 use egui::{
     Align, Align2, Color32, CornerRadius, Layout, Rect, RichText, Sense, Ui, UiBuilder, WidgetInfo,
     WidgetType, pos2, vec2,
 };
-use j_ui::panel::Panel;
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, radius, size, space};
 use j_ui::widgets::{Button, State, fit_text, paint_fit};
 use jvid_core::model::ProbeInfo;
 use jvid_core::time::{FLICKS_PER_SECOND, Time};
@@ -1110,7 +1110,7 @@ mod tests {
         }
         let mut fresh = true;
         let mut h = Harness::builder().with_size(size).build_ui(move |ui| {
-            if !j_ui::test_support::install_theme(ui, &mut fresh) {
+            if !crate::test_util::install_theme(ui, &mut fresh) {
                 draw(ui);
             }
         });
@@ -1150,7 +1150,7 @@ mod tests {
                         .with_size([width, 280.0])
                         .with_pixels_per_point(scale)
                         .build_ui(move |ui| {
-                            if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                            if !crate::test_util::install_theme(ui, &mut fresh) {
                                 panel(ui, &rows, false, true);
                             }
                         });
@@ -1215,7 +1215,7 @@ mod tests {
         let mut h = Harness::builder()
             .with_size([300.0, 200.0])
             .build_ui(move |ui| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                if !crate::test_util::install_theme(ui, &mut fresh) {
                     panel(ui, &rows(), true, true);
                 }
             });

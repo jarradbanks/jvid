@@ -16,11 +16,11 @@ use std::path::{Path, PathBuf};
 use std::fs;
 use std::rc::Rc;
 
+use crate::editor::panel::Panel;
+use crate::editor::tokens::{color, space};
 use egui::text::{CCursor, LayoutJob, TextFormat};
 use egui::{Color32, Key, Margin, Sense, Ui, vec2};
-use j_ui::panel::Panel;
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, space};
 use j_ui::widgets::{Button, Checkbox, State, TextInput};
 use jvid_core::history::Command;
 use jvid_core::model::{ClipId, Project};
@@ -973,7 +973,7 @@ mod tests {
         let mut h = Harness::builder().with_size([900.0, 480.0]).build_ui_state(
             move |ui, state: &mut State| {
                 if fresh {
-                    theme::install(ui.ctx());
+                    crate::editor::install(ui.ctx());
                     fresh = false;
                     ui.ctx().request_repaint();
                     return;
@@ -1334,7 +1334,7 @@ mod coverage_tests {
                     HashSet<ClipId>,
                     Vec<Source>,
                 )| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     let out = panel.show_docked(ui, history.project(), selected, Time(0), true);
@@ -1492,7 +1492,7 @@ mod coverage_tests {
                 Vec<String>,
                 Option<String>,
             )| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 let out = panel.show(ui, history.project(), &HashSet::new(), Time(0), true);

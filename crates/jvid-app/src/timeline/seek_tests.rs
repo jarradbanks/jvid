@@ -13,7 +13,7 @@ struct Gesture {
 impl Gesture {
     fn new() -> Self {
         let ctx = egui::Context::default();
-        theme::install(&ctx);
+        crate::editor::install(&ctx);
         let mut gesture = Self {
             ctx,
             timeline: Timeline::default(),

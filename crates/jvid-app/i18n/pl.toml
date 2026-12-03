@@ -151,6 +151,10 @@ no_media = "brak strumieni wideo i audio"
 unsupported_codec = "nieobsługiwany kodek: {codec}"
 
 [menu]
+clip_settings = "Ustawienia klipu"
+trimming = "Przycinanie"
+marks = "Znaczniki i zakresy"
+annotations = "Adnotacje"
 reset_layout = "Przywróć układ paneli"
 project_tooltip = "Tworzenie, otwieranie i zapisywanie"
 new_project = "Nowy projekt"
@@ -1385,3 +1389,9 @@ unavailable = "Edycja jest tutaj niedostępna"
 
 [debug]
 audio_disabled = "Urządzenia audio są wyłączone podczas sesji debugowania."
+
+[window]
+close = "Zamknij"
+minimize = "Minimalizuj"
+maximize = "Maksymalizuj"
+restore = "Przywróć"

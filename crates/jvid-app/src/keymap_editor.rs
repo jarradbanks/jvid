@@ -319,7 +319,7 @@ mod tests {
         let mut fresh = true;
         let mut h = Harness::new_ui_state(
             move |ui, (ed, map)| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                if !crate::test_util::install_theme(ui, &mut fresh) {
                     ed.show(ui, map);
                 }
             },
@@ -362,7 +362,7 @@ mod tests {
                     .with_pixels_per_point(scale)
                     .build_ui_state(
                         move |ui, (ed, map)| {
-                            if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                            if !crate::test_util::install_theme(ui, &mut fresh) {
                                 ed.show(ui, map);
                             }
                         },
@@ -441,7 +441,7 @@ mod tests {
         let mut fresh = true;
         let mut h = Harness::builder().with_size([800.0, 600.0]).build_ui_state(
             move |ui, (ed, map)| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                if !crate::test_util::install_theme(ui, &mut fresh) {
                     ed.show(ui, map);
                 }
             },

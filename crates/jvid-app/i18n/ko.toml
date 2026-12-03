@@ -153,6 +153,10 @@ no_media = "비디오 또는 오디오 스트림이 없습니다"
 unsupported_codec = "지원되지 않는 코덱: {codec}"
 
 [menu]
+clip_settings = "클립 설정"
+trimming = "트리밍"
+marks = "마커 및 범위"
+annotations = "주석"
 reset_layout = "패널 레이아웃 초기화"
 project_tooltip = "새로 만들기, 열기, 저장"
 new_project = "새 프로젝트"
@@ -1359,3 +1363,9 @@ unavailable = "여기서는 편집할 수 없습니다"
 
 [debug]
 audio_disabled = "디버그 세션에서는 오디오 장치가 비활성화됩니다."
+
+[window]
+close = "닫기"
+minimize = "최소화"
+maximize = "최대화"
+restore = "복원"

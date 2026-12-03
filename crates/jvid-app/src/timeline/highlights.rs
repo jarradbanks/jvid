@@ -6,9 +6,9 @@ use std::collections::HashSet;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
+use crate::editor::tokens::{color, radius, size, space};
 use egui::{Align2, Key, Pos2, Ui};
 use j_ui::theme;
-use j_ui::tokens::{color, radius, size, space};
 use j_ui::widgets::{Button, Checkbox, DragField, State};
 use jvid_core::history::Command;
 use jvid_core::model::{Clip, ClipId, Sequence, TrackKind};
