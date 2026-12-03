@@ -2945,6 +2945,7 @@ mod tests {
         use jvid_core::history::Created;
         let mut h = harness();
         h.state_mut().start_lesson(&GREEN_SCREEN);
+        assert!(h.state().lesson.is_some(), "{:?}", h.state().prompts);
         settle(&mut h);
         let a = h.state_mut();
         let under = GREEN_SCREEN.steps[0].done;
