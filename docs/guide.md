@@ -36,7 +36,7 @@ every panel has a draggable tab. drag one onto another panel's tabs to share, or
 - `Shift+Delete` ripple deletes. click a gap and `Shift+Delete` to close it.
 - with in/out set, `;` lifts (leaves a gap) and `'` extracts (closes it).
 
-**markers.** `M` adds one, `Alt+M` turns in/out into a ranged marker, `Shift+M` / `Ctrl+Shift+M` jump between them. right-click a flag to name, color or note it. jplay recordings bring their markers along from the `.jplay.json` beside them.
+**markers.** `M` adds one, `Alt+M` turns in/out into a ranged marker, `Shift+M` / `Ctrl+Shift+M` jump between them. right-click a flag to name, color or note it. jclip recordings bring their markers and audio track names along from `.jclip/metadata/<filename>.jclip.json` beside the media.
 
 **text.** `T` then click in program to start typing a title. **Media → Text** has title, lower third and caption presets. font, outline, shadow and box are in the inspector.
 
