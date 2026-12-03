@@ -1,11 +1,11 @@
-- Publish tutorial samples without writer collisions
-- Preserve the existing bindgen dependency selection
-- Satisfy current release dependency checks
-- Import jclip metadata by full filename
-- Refine the Soft action bar and editor controls
-- Fit translated Media actions in compact footers
-- Preserve window glyphs and translated dialog titles
-- Adopt Soft window shell and preserve compact editing
+- A refreshed Soft editor with clearer controls across Welcome, Media, Preview, and Inspector.
+- A streamlined action bar with the project name, export progress, and window controls.
+- Imported jclip recordings keep their markers and audio track names, with older jplay metadata still supported.
+- Fixed occasional tutorial startup failures when sample clips are first created.
+
+**Project compatibility:** projects saved with annotations or collected fonts require jvid 1.1.0 or newer.
+
+**Windows users on 0.2.0 or earlier:** run the installer manually once to replace the older update helper. Keep the same installation folder to preserve your settings, projects and models.
 
 ### Downloads
 
