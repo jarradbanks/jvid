@@ -1,5 +1,6 @@
-//! Optional jplay metadata: https://github.com/jarradbanks/jplay/blob/main/docs/sidecar.md.
+//! Optional jclip metadata: https://github.com/jarradbanks/jclip/blob/main/docs/sidecar.md.
 
+use std::io::ErrorKind;
 use std::path::Path;
 
 use jvid_core::model::{ProbeInfo, SourceMarker, StreamInfo};
@@ -32,28 +33,43 @@ struct Marker {
     label: String,
 }
 
-pub(crate) fn import(media: &Path, info: &mut ProbeInfo) {
-    let path = media.with_extension("jplay.json");
-    let bytes = match std::fs::read(&path) {
-        Ok(bytes) => bytes,
-        Err(e) => {
-            if e.kind() != std::io::ErrorKind::NotFound {
-                tracing::warn!(path = %path.display(), "could not read jplay sidecar: {e}");
+fn read_sidecar(media: &Path) -> Option<Sidecar> {
+    let parent = media.parent()?;
+    let name = Path::new(media.file_name()?);
+    let paths = [
+        parent
+            .join(".jclip/metadata")
+            .join(name.with_added_extension("jclip.json")),
+        parent
+            .join(".jplay/metadata")
+            .join(name.with_added_extension("jplay.json")),
+        media.with_extension("jplay.json"),
+    ];
+    for path in paths {
+        let bytes = match std::fs::read(&path) {
+            Ok(bytes) => bytes,
+            Err(e) if e.kind() == ErrorKind::NotFound => continue,
+            Err(e) => {
+                tracing::warn!(path = %path.display(), "could not read jclip sidecar: {e}");
+                return None;
             }
-            return;
-        }
-    };
-    let sidecar: Sidecar = match serde_json::from_slice(&bytes) {
-        Ok(sidecar) => sidecar,
-        Err(e) => {
-            tracing::warn!(path = %path.display(), "invalid jplay sidecar: {e}");
-            return;
-        }
+        };
+        let sidecar = serde_json::from_slice(&bytes).inspect_err(|e| {
+            tracing::warn!(path = %path.display(), "invalid jclip sidecar: {e}");
+        });
+        return sidecar.ok();
+    }
+    None
+}
+
+pub(crate) fn import(media: &Path, info: &mut ProbeInfo) {
+    let Some(sidecar) = read_sidecar(media) else {
+        return;
     };
     if sidecar.version > 1 {
         tracing::warn!(
             version = sidecar.version,
-            "newer jplay sidecar version; reading known fields"
+            "newer jclip sidecar version; reading known fields"
         );
     }
     let audio = info.streams.iter_mut().filter_map(|s| match s {
@@ -100,6 +116,35 @@ pub(crate) fn import(media: &Path, info: &mut ProbeInfo) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn full_filename_sidecars_keep_same_stem_clips_separate() {
+        let dir = tempfile::tempdir().unwrap();
+        let current = dir.path().join(".jclip/metadata");
+        let previous = dir.path().join(".jplay/metadata");
+        std::fs::create_dir_all(&current).unwrap();
+        std::fs::create_dir_all(&previous).unwrap();
+        let video = dir.path().join("moment.mp4");
+        let image = dir.path().join("moment.png");
+        std::fs::write(
+            current.join("moment.png.jclip.json"),
+            r#"{"markers":[{"label":"Image"}]}"#,
+        )
+        .unwrap();
+        std::fs::write(
+            previous.join("moment.mp4.jplay.json"),
+            r#"{"markers":[{"label":"Video"}]}"#,
+        )
+        .unwrap();
+        assert_eq!(read_sidecar(&image).unwrap().markers[0].label, "Image");
+        assert_eq!(read_sidecar(&video).unwrap().markers[0].label, "Video");
+
+        std::fs::write(current.join("moment.mp4.jclip.json"), "{").unwrap();
+        assert!(
+            read_sidecar(&video).is_none(),
+            "invalid current metadata takes precedence"
+        );
+    }
 
     #[test]
     fn missing_invalid_and_forward_compatible_sidecars() {

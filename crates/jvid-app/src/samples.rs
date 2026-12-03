@@ -2,7 +2,9 @@
 //! written to the app data folder the first time a lesson asks for one. Sources and licences
 //! are in `assets/samples/LICENSES.toml`; `scripts/gen-samples` rebuilds the clips.
 
+use std::io::Write;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::Deserialize;
 
@@ -95,10 +97,26 @@ fn path_in(dir: &Path, name: &str) -> std::io::Result<Option<PathBuf>> {
         return Ok(Some(path));
     }
     std::fs::create_dir_all(dir)?;
-    // Written beside and renamed, so a decoder never opens half a clip.
-    let tmp = path.with_extension("part");
-    std::fs::write(&tmp, bytes)?;
-    std::fs::rename(&tmp, &path)?;
+    // Each writer owns its staging file; readers only see a complete renamed sample.
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    let temporary = path.with_extension(format!(
+        "{}.{}.part",
+        std::process::id(),
+        NEXT.fetch_add(1, Ordering::Relaxed)
+    ));
+    let mut file = std::fs::File::options()
+        .write(true)
+        .create_new(true)
+        .open(&temporary)?;
+    let result = (|| {
+        file.write_all(bytes)?;
+        drop(file);
+        std::fs::rename(&temporary, &path)
+    })();
+    if result.is_err() {
+        let _ = std::fs::remove_file(&temporary);
+    }
+    result?;
     Ok(Some(path))
 }
 
@@ -160,6 +178,32 @@ mod tests {
                 assert!(!c.credit.is_empty(), "{} is not credited", c.file);
             }
         }
+    }
+
+    #[test]
+    fn concurrent_requests_publish_complete_samples() {
+        let dir = tmp("concurrent");
+        let (name, bytes) = CLIPS[0];
+        let barrier = std::sync::Barrier::new(16);
+        std::thread::scope(|scope| {
+            let handles: Vec<_> = (0..16)
+                .map(|_| {
+                    scope.spawn(|| {
+                        barrier.wait();
+                        let path = path_in(&dir, name).unwrap().unwrap();
+                        assert!(
+                            std::fs::read(path).unwrap().as_slice() == bytes,
+                            "incomplete sample"
+                        );
+                    })
+                })
+                .collect();
+            for handle in handles {
+                handle.join().unwrap();
+            }
+        });
+        assert_eq!(std::fs::read_dir(&dir).unwrap().count(), 1);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

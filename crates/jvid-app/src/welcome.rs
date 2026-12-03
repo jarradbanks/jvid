@@ -101,7 +101,7 @@ impl Welcome {
         Some(ProjectSettings {
             width,
             height,
-            frame_rate: Rate::new([30, 60][self.fps], 1),
+            frame_rate: Rate::new(FPS[self.fps], 1),
             ..Default::default()
         })
     }
@@ -167,15 +167,18 @@ impl Welcome {
             .frame(outer)
             .show_separator_line(false)
             .show(ui, |ui| {
-                card_frame().show(ui, |ui| {
+                card_frame(ui).show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
-                    if let Some(p) = self.recent_list(ui) {
-                        action = Some(Action::OpenRecent(p));
+                    let (tour, footer_height) = if self.tour {
+                        tour_offer(ui)
+                    } else {
+                        (None, 0.0)
+                    };
+                    if let Some(path) = self.recent_list(ui, footer_height) {
+                        action = Some(Action::OpenRecent(path));
                     }
-                    if self.tour
-                        && let Some(a) = tour_offer(ui)
-                    {
-                        action = Some(a);
+                    if let Some(tour) = tour {
+                        action = Some(tour);
                     }
                 });
             });
@@ -187,7 +190,7 @@ impl Welcome {
                 bottom: 0,
             }))
             .show(ui, |ui| {
-                card_frame().show(ui, |ui| {
+                card_frame(ui).show(ui, |ui| {
                     ui.set_min_size(ui.available_size());
                     if let Some(a) = self.start(ui) {
                         action = Some(a);
@@ -197,31 +200,23 @@ impl Welcome {
         action
     }
 
-    /// The centre column: wordmark, buttons, presets, frame rate and the drop zone.
+    /// The centre column: brand mark, buttons, presets, frame rate and the drop zone.
     fn start(&mut self, ui: &mut Ui) -> Option<Action> {
         let mut action = None;
         const W: f32 = 3.0 * 160.0 + 2.0 * space::S8;
-        const H: f32 = 28.0
-            + 28.0
-            + space::S24
-            + 2.0 * 96.0
-            + space::S8
-            + space::S16
-            + 24.0
-            + space::S16
-            + 120.0;
-        let area = Rect::from_center_size(ui.max_rect().center(), vec2(W, H));
+        const MARK: f32 = 56.0;
+        const H: f32 = MARK + 40.0 + 2.0 * 96.0 + size::CONTROL + 10.0 * space::S8 + 120.0;
+        let height = H.min(ui.max_rect().height());
+        let drop_height = (120.0 - (H - height)).max(0.0);
+        let area = Rect::from_center_size(ui.max_rect().center(), vec2(W, height));
         let mut col = ui.new_child(egui::UiBuilder::new().max_rect(area));
         let ui = &mut col;
         ui.spacing_mut().item_spacing = vec2(space::S8, space::S8);
 
-        let (head, _) = ui.allocate_exact_size(vec2(W, 28.0), Sense::hover());
-        ui.painter().text(
-            head.center(),
-            Align2::CENTER_CENTER,
-            verbatim("jvid"),
-            theme::display(),
-            color::ink(),
+        let (head, _) = ui.allocate_exact_size(vec2(W, MARK), Sense::hover());
+        crate::app::brand::mark(
+            ui,
+            Rect::from_center_size(head.center(), egui::Vec2::splat(MARK)),
         );
 
         ui.add_space(space::S8);
@@ -263,20 +258,21 @@ impl Welcome {
         }
 
         ui.add_space(space::S8);
-        ui.horizontal(|ui| {
-            ui.add_space((W - 120.0) / 2.0);
-            let state = if self.preset == 0 {
-                State::Disabled
-            } else {
-                State::Live
-            };
-            let fps = FPS.map(|rate| tr!("unit.fps", rate = rate));
-            ui.add(Segmented::new(&mut self.fps, &fps.each_ref().map(String::as_str)).state(state))
-                .on_disabled_hover_text(tr!("welcome.match_source_rate"));
-        });
+        let state = if self.preset == 0 {
+            State::Disabled
+        } else {
+            State::Live
+        };
+        let fps = FPS.map(|rate| tr!("unit.fps", rate = rate));
+        ui.add(
+            Segmented::new(&mut self.fps, &fps.each_ref().map(String::as_str))
+                .width(W)
+                .state(state),
+        )
+        .on_disabled_hover_text(tr!("welcome.match_source_rate"));
         ui.add_space(space::S8);
 
-        let (zone, r) = ui.allocate_exact_size(vec2(W, 120.0), Sense::click());
+        let (zone, r) = ui.allocate_exact_size(vec2(W, drop_height), Sense::click());
         let hovered = r.hovered() || ui.input(|i| !i.raw.hovered_files.is_empty());
         dashed_rect(
             ui,
@@ -311,11 +307,11 @@ impl Welcome {
         action
     }
 
-    fn recent_list(&mut self, ui: &mut Ui) -> Option<PathBuf> {
+    fn recent_list(&mut self, ui: &mut Ui, footer_height: f32) -> Option<PathBuf> {
         let mut open = None;
         let mut r = ui.max_rect().shrink(space::INSET);
-        if self.tour {
-            r.max.y -= size::CONTROL + space::S12;
+        if footer_height > 0.0 {
+            r.max.y -= footer_height + space::S12;
         }
         ui.painter().text(
             r.left_top(),
@@ -382,27 +378,39 @@ impl Welcome {
 }
 
 /// Take the Tour and No Thanks along the bottom of the recent card.
-fn tour_offer(ui: &mut Ui) -> Option<Action> {
-    let r = ui.max_rect().shrink(space::INSET);
-    let row = Rect::from_min_max(egui::pos2(r.left(), r.bottom() - size::CONTROL), r.max);
-    let mut ui = ui.new_child(
+fn tour_offer(ui: &mut Ui) -> (Option<Action>, f32) {
+    let rect = ui.max_rect().shrink(space::INSET);
+    let buttons = || {
+        [
+            Button::secondary(tr!("welcome.tour")),
+            Button::ghost(tr!("welcome.no_tour")),
+        ]
+    };
+    let mut sizing = ui.new_child(
         egui::UiBuilder::new()
-            .max_rect(row)
-            .layout(egui::Layout::left_to_right(egui::Align::Center)),
+            .max_rect(rect)
+            .sizing_pass()
+            .id_salt("tour_size"),
     );
-    ui.spacing_mut().item_spacing.x = space::S4;
-    if ui.add(Button::secondary(tr!("welcome.tour"))).clicked() {
-        return Some(Action::Tour);
-    }
-    ui.add(Button::ghost(tr!("welcome.no_tour")))
-        .clicked()
-        .then_some(Action::DeclineTour)
+    j_ui::dialog::action_footer(&mut sizing, buttons());
+    let height = sizing.min_rect().height();
+    let row = rect.with_min_y(rect.bottom() - height);
+    let mut footer = ui.new_child(egui::UiBuilder::new().max_rect(row));
+    let responses = j_ui::dialog::action_footer(&mut footer, buttons());
+    let action = if responses[0].clicked() {
+        Some(Action::Tour)
+    } else if responses[1].clicked() {
+        Some(Action::DeclineTour)
+    } else {
+        None
+    };
+    (action, height)
 }
 
-fn card_frame() -> Frame {
+fn card_frame(ui: &Ui) -> Frame {
     Frame::NONE
         .fill(color::panel())
-        .stroke(Stroke::new(1.0, color::border()))
+        .stroke(theme::hairline(ui.ctx(), color::border()))
         .corner_radius(radius::PANEL)
         .inner_margin(space::S12 as i8)
 }

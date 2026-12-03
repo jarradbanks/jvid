@@ -8,9 +8,9 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::editor::tokens::{color, size, space};
 use egui::{Align2, Pos2, Rect, Sense, Shape, Stroke, Ui, pos2, vec2};
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::Button;
 use jvid_core::history::Command;
 use jvid_core::keyframe::{Easing, Keyframe, Value, value_at};

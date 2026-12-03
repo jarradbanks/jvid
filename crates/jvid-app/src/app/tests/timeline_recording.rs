@@ -9,7 +9,7 @@ fn empty_project_records_from_the_program_button_and_both_stop_buttons_finish_pc
         let mic = crate::record::tests::FakeMic::default();
         let output = crate::transport::tests::Fake::default();
         let mut h = builder([1280.0, 720.0], 1.0).build_eframe(|cc| {
-            theme::install(&cc.egui_ctx);
+            crate::editor::install(&cc.egui_ctx);
             App::restore(None)
         });
         h.run();
@@ -145,7 +145,7 @@ fn empty_welcome_shortcut_records_on_an_armed_track_while_preview_is_hidden_and_
     app.timeline.seek(start);
     let before = app.history.project().clone();
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
     h.run();
@@ -275,7 +275,7 @@ fn short_docked_timeline_wheel_reaches_the_last_track() {
             .with_step_dt(0.25)
             .with_max_steps(32)
             .build_eframe(move |cc| {
-                theme::install(&cc.egui_ctx);
+                crate::editor::install(&cc.egui_ctx);
                 app
             });
         h.run();
@@ -327,7 +327,7 @@ fn clicked_playback_stop_finalizes_before_seek_and_preserves_pcm_and_undo() {
     let (app, dir, wav, start) = recording_with_picture("clicked-stop");
     let before = app.history.project().clone();
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
     h.run_steps(2);
@@ -380,7 +380,7 @@ fn seeking_during_capture_finalizes_the_take_at_its_original_start() {
         });
         let before = app.history.project().clone();
         let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-            theme::install(&cc.egui_ctx);
+            crate::editor::install(&cc.egui_ctx);
             app
         });
         h.run_steps(2);

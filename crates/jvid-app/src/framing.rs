@@ -1,11 +1,13 @@
 //! Whole-source framing presets, using the Inspector's transform/keyframe command path.
 
 use egui::{Rect, Sense, Ui};
+use j_ui::widgets::Button;
 use jvid_core::framing::{Framing, image_size};
 use jvid_core::history::Command;
 use jvid_core::model::{ClipId, Project, TrackKind};
 use jvid_core::time::Time;
 
+use crate::editor::tokens::{color, size, space};
 use crate::i18n::tr;
 use crate::timeline::Timeline;
 
@@ -58,8 +60,15 @@ pub fn command(project: &Project, ids: &[ClipId], mode: Framing, t: Time) -> Opt
 
 /// The same rows in both context menus. `id` always names the clicked clip, even when
 /// other clips (including linked clips) are selected.
-pub fn menu(ui: &mut Ui, project: &Project, id: Option<ClipId>, t: Time) -> Option<Command> {
-    if let Some((track, c)) = id.and_then(|id| project.sequence().clip(id))
+pub fn menu(
+    ui: &mut Ui,
+    project: &Project,
+    id: Option<ClipId>,
+    t: Time,
+    button_width: Option<f32>,
+) -> Option<Command> {
+    if button_width.is_none()
+        && let Some((track, c)) = id.and_then(|id| project.sequence().clip(id))
         && let Some(track) = project.sequence().track(track)
         && let Some(asset) = project.asset(c.asset)
     {
@@ -78,10 +87,14 @@ pub fn menu(ui: &mut Ui, project: &Project, id: Option<ClipId>, t: Time) -> Opti
     ]) {
         let mode = mode(action).expect("framing action");
         let cmd = id.and_then(|id| command(project, &[id], mode, t));
-        if ui
-            .add_enabled(cmd.is_some(), egui::Button::new(label))
-            .clicked()
-        {
+        let enabled = cmd.is_some();
+        let response = match button_width {
+            Some(width) => {
+                ui.add_enabled(enabled, Button::ghost(label).ink(color::ink()).width(width))
+            }
+            None => ui.add_enabled(enabled, egui::Button::new(label)),
+        };
+        if response.clicked() {
             edit = cmd;
             ui.close();
         }
@@ -111,9 +124,20 @@ pub fn program_menu(
         }
     }
     let target: Option<ClipId> = ui.data(|d| d.get_temp(id)).flatten();
-    let mut edit = None;
-    response.context_menu(|ui| edit = menu(ui, project, target, t));
-    edit
+    crate::editor::soft(ui, |ui| {
+        let popup = egui::Frame::popup(ui.style())
+            .fill(color::panel())
+            .inner_margin(space::S4);
+        let result = egui::Popup::context_menu(&response)
+            .frame(popup)
+            .show(|ui| {
+                let width = size::PANEL_MIN - 2.0 * space::S4;
+                ui.set_width(width);
+                ui.spacing_mut().item_spacing.y = space::S4;
+                menu(ui, project, target, t, Some(width))
+            });
+        result.and_then(|popup| popup.inner)
+    })
 }
 
 #[cfg(test)]
@@ -346,10 +370,14 @@ pub(crate) mod tests {
         let (h, ids) = fixture(2);
         let mut timeline = Timeline::default();
         timeline.select_clip(h.project().sequence(), ids[1]);
+        let mut fresh = true;
         let mut h = egui_kittest::Harness::builder()
             .with_size([960.0, 600.0])
             .build_ui_state(
                 move |ui, (h, timeline): &mut (History, Timeline)| {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
+                        return;
+                    }
                     let frame = Rect::from_min_size(Pos2::ZERO, vec2(960.0, 540.0));
                     // Run with handles too: the context click must coexist with their drag targets.
                     if let Some((cmd, gesture)) = crate::handles::show(

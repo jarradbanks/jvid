@@ -271,7 +271,7 @@ mod tests {
             let mut fresh = true;
             let mut h = Harness::builder().with_size(size).build_ui_state(
                 move |ui, (review, timeline, transcript, output)| {
-                    if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if !crate::test_util::install_theme(ui, &mut fresh) {
                         let next = review.show(ui.ctx(), &p, rev(), timeline, transcript);
                         if next.close {
                             *output = next;
@@ -297,6 +297,9 @@ mod tests {
                     "{size:?}: {label}"
                 );
             }
+            h.get_by_label(tr!("speech_review.reject_all"))
+                .scroll_to_me();
+            h.run();
             h.get_by_label(tr!("speech_review.reject_all")).click();
             h.run();
             assert!(
@@ -305,6 +308,9 @@ mod tests {
                     .is_disabled()
             );
             assert_eq!(h.state().0.plan.saved(), Time(0));
+            h.get_by_label(tr!("speech_review.accept_all"))
+                .scroll_to_me();
+            h.run();
             h.get_by_label(tr!("speech_review.accept_all")).click();
             h.run();
             h.get_by_label(tr!("speech_review.apply")).click();
@@ -348,7 +354,7 @@ mod tests {
                     .with_size([384.0, 520.0])
                     .wgpu()
                     .build_ui(move |ui| {
-                        if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                        if !crate::test_util::install_theme(ui, &mut fresh) {
                             review.show(ui.ctx(), &p, rev(), &mut timeline, &mut transcript);
                         }
                     });
@@ -836,7 +842,12 @@ impl Review {
         let current = self.plan.current(project, revision) && self.error != Some(Refusal::Stale);
         let modal = egui::Modal::new(egui::Id::new("speech_review")).show(ctx, |ui| {
             ui.set_width(440.0_f32.min((ctx.content_rect().width() - 48.0).max(160.0)));
-            ui.label(egui::RichText::new(tr!("speech_review.title")).font(j_ui::theme::headline()));
+            let title = tr!("speech_review.title");
+            ui.add(
+                egui::Label::new(egui::RichText::new(title).font(j_ui::theme::headline()))
+                    .truncate(),
+            )
+            .on_hover_text(title);
             ui.add_space(space::S8);
             let mut changed = false;
             egui::ScrollArea::vertical()

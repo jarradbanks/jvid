@@ -151,6 +151,10 @@ no_media = "sem fluxos de vídeo ou áudio"
 unsupported_codec = "codec sem suporte: {codec}"
 
 [menu]
+clip_settings = "Configurações do clipe"
+trimming = "Aparar"
+marks = "Marcadores e intervalos"
+annotations = "Anotações"
 reset_layout = "Redefinir layout dos painéis"
 project_tooltip = "Criar, abrir e salvar"
 new_project = "Novo projeto"
@@ -1373,3 +1377,9 @@ unavailable = "Edição indisponível aqui"
 
 [debug]
 audio_disabled = "Os dispositivos de áudio estão desativados nas sessões de depuração."
+
+[window]
+close = "Fechar"
+minimize = "Minimizar"
+maximize = "Maximizar"
+restore = "Restaurar"

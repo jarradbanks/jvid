@@ -2,11 +2,11 @@
 //! frame, counted by jvid-render from a small copy taken as the frame draws. Parked, every
 //! new frame updates them; playing or scrubbing, at most every [`MOVING_INTERVAL`].
 
+use crate::editor::tokens::{color, radius, space};
 use egui::{
     Align2, Color32, ColorImage, Pos2, Rect, TextureHandle, TextureOptions, Ui, pos2, vec2,
 };
 use j_ui::theme;
-use j_ui::tokens::{color, radius, space};
 use jvid_render::scope::{Analysis, RANGE, VECTOR, vector_at};
 
 use crate::i18n::tr;
@@ -327,7 +327,7 @@ mod tests {
     fn paused_theme_switch_keeps_cached_scope_textures_and_viewer_guides() {
         use j_ui::themes::{DARK, HIGH_CONTRAST, LIGHT, apply};
         let ctx = egui::Context::default();
-        theme::install(&ctx);
+        crate::editor::install(&ctx);
         let pixels = [220, 220, 220, 255].repeat(16 * 9);
         let analysis = jvid_render::scope::analyze(&pixels, 16);
         let mut state = State {

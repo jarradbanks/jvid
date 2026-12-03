@@ -3,11 +3,12 @@
 
 use std::collections::HashSet;
 
+use crate::editor::ToolButton;
+use crate::editor::tokens::{color, size, space};
 use egui::{Pos2, Rect, Response, Sense, Stroke, Ui, pos2, vec2};
 use j_ui::theme;
 use j_ui::themes::DARK;
-use j_ui::tokens::{color, size, space};
-use j_ui::widgets::{ColorField, DragField, KeyButton, Keyed};
+use j_ui::widgets::{ColorField, DragField, Keyed};
 use jvid_core::annotations::{Annotation, AnnotationKind, AnnotationStyle};
 use jvid_core::history::{Command, GestureKey, History};
 use jvid_core::keyframe::{Easing, Keyframe, Value};
@@ -370,7 +371,7 @@ pub fn inspector(ui: &mut Ui, clips: &[&Clip], base: &Annotation, at: Time) -> O
                     _ => Keyed::Static,
                 };
                 if ui
-                    .add(KeyButton::diamond(keyed, tr!("annotations.keyframe")))
+                    .add(ToolButton::keyframe(keyed, tr!("annotations.keyframe")))
                     .clicked()
                 {
                     edit = Some((
@@ -670,7 +671,7 @@ mod tests {
 
     impl eframe::App for Editor {
         fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-            if j_ui::test_support::install_theme(ui, &mut self.fresh) {
+            if crate::test_util::install_theme(ui, &mut self.fresh) {
                 return;
             }
             egui::Panel::right("annotation inspector")

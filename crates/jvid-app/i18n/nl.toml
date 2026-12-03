@@ -154,6 +154,10 @@ no_media = "geen video- of audiostreams"
 unsupported_codec = "niet-ondersteunde codec: {codec}"
 
 [menu]
+clip_settings = "Clipinstellingen"
+trimming = "Bijsnijden"
+marks = "Markeringen en bereiken"
+annotations = "Annotaties"
 reset_layout = "Paneelindeling herstellen"
 project_tooltip = "Nieuw, openen en opslaan"
 new_project = "Nieuw project"
@@ -1372,3 +1376,9 @@ unavailable = "Bewerking hier niet beschikbaar"
 
 [debug]
 audio_disabled = "Audioapparaten zijn uitgeschakeld tijdens foutopsporingssessies."
+
+[window]
+close = "Sluiten"
+minimize = "Minimaliseren"
+maximize = "Maximaliseren"
+restore = "Herstellen"

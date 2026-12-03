@@ -300,7 +300,7 @@ mod tests {
         let mut fresh = true;
         let mut h = egui_kittest::Harness::new_ui_state(
             move |ui, c: &mut Components| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 c.show(ui.ctx());
@@ -343,7 +343,7 @@ mod layout_tests {
                     .with_pixels_per_point(scale)
                     .build_ui_state(
                         move |ui, c: &mut Components| {
-                            if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                            if !crate::test_util::install_theme(ui, &mut fresh) {
                                 c.show_at(ui.ctx(), Some(path.clone()));
                             }
                         },
@@ -407,7 +407,7 @@ mod layout_tests {
             .with_size([384.0, 420.0])
             .wgpu()
             .build_ui(move |ui| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                if !crate::test_util::install_theme(ui, &mut fresh) {
                     components.show_at(ui.ctx(), Some(PathBuf::from("models")));
                 }
             });
@@ -451,7 +451,7 @@ mod layout_tests {
         let mut fresh = true;
         let mut h = egui_kittest::Harness::builder().build_ui_state(
             move |ui, c: &mut Components| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh) {
+                if !crate::test_util::install_theme(ui, &mut fresh) {
                     c.show_at(ui.ctx(), Some(path.clone()));
                 }
             },

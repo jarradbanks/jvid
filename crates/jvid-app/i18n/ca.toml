@@ -151,6 +151,10 @@ no_media = "no té cap flux de vídeo ni d'àudio"
 unsupported_codec = "còdec no compatible: {codec}"
 
 [menu]
+clip_settings = "Configuració del clip"
+trimming = "Retall"
+marks = "Marques i intervals"
+annotations = "Anotacions"
 reset_layout = "Restableix la disposició dels plafons"
 project_tooltip = "Crea, obre i desa"
 new_project = "Projecte nou"
@@ -1369,3 +1373,9 @@ unavailable = "L’edició no està disponible aquí"
 
 [debug]
 audio_disabled = "Els dispositius d’àudio estan desactivats durant les sessions de depuració."
+
+[window]
+close = "Tanca"
+minimize = "Minimitza"
+maximize = "Maximitza"
+restore = "Restaura"

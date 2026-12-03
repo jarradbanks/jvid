@@ -7,10 +7,10 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, Sender, channel};
 
+use crate::editor::tokens::{color, size, space};
 use eframe::egui_wgpu::{self, CallbackResources, CallbackTrait, wgpu};
 use egui::{Align, Align2, Layout, Pos2, Rect, Stroke, Ui, UiBuilder, pos2, vec2};
 use j_ui::theme::{self, icon};
-use j_ui::tokens::{color, size, space};
 use j_ui::widgets::{Button, Checkbox, Dropdown};
 use jvid_audio::Output;
 use jvid_core::history::Command;
@@ -500,6 +500,18 @@ impl Preview {
         missing: &HashSet<PathBuf>,
         keymap: &Keymap,
     ) -> Option<Command> {
+        crate::editor::dock(ui, |ui| {
+            self.show_source_inner(ui, project, missing, keymap)
+        })
+    }
+
+    fn show_source_inner(
+        &mut self,
+        ui: &mut Ui,
+        project: &Project,
+        missing: &HashSet<PathBuf>,
+        keymap: &Keymap,
+    ) -> Option<Command> {
         self.proxy_sources(project);
         if let Some(p) = &self.player
             && project.asset(p.asset).is_none()
@@ -704,6 +716,20 @@ impl Preview {
     /// dragged clip edge, and whether it has video to decode) instead, with the transport row.
     /// Returns where the playhead moved to while playing or from a transport button.
     pub fn show_program(
+        &mut self,
+        ui: &mut Ui,
+        project: &Project,
+        playhead: Time,
+        trim: Option<(&Path, Time, bool)>,
+        offline: bool,
+        keymap: &Keymap,
+    ) -> Option<Time> {
+        crate::editor::dock(ui, |ui| {
+            self.show_program_inner(ui, project, playhead, trim, offline, keymap)
+        })
+    }
+
+    fn show_program_inner(
         &mut self,
         ui: &mut Ui,
         project: &Project,
@@ -1024,6 +1050,20 @@ impl Preview {
         program: Option<(&ProjectSettings, bool)>,
         keymap: &Keymap,
     ) -> TransportInput {
+        crate::editor::soft(ui, |ui| {
+            self.show_inner(ui, source, offline, row, program, keymap)
+        })
+    }
+
+    fn show_inner(
+        &mut self,
+        ui: &mut Ui,
+        source: Option<(&Path, Time, bool)>,
+        offline: bool,
+        row: Option<&SourceRow>,
+        program: Option<(&ProjectSettings, bool)>,
+        keymap: &Keymap,
+    ) -> TransportInput {
         self.status_source = program.is_none_or(|(_, source)| source);
         let proxy_state = (self.proxies.revision(), self.proxies.enabled());
         if proxy_state != self.proxy_state {
@@ -1308,55 +1348,24 @@ impl Preview {
             rect.bottom() - transport_height(rect.width())..=rect.bottom(),
         );
         let strip = Rect::from_x_y_ranges(rect.x_range(), viewer.bottom()..=bar.top());
+        let inner = bar.shrink2(vec2(space::INSET, 0.0));
+        let options_width = display_controls_width(ui);
         let mut action = None;
         let mut seek = None;
         if let Some(r) = row {
             seek = r.marks(ui, strip);
-            let inner = bar.shrink2(vec2(space::INSET, 0.0));
             let time_width = ui
                 .painter()
                 .layout_no_wrap(r.timecodes(), theme::timecode(), color::ink())
                 .size()
                 .x;
-            let record_extra = if records { 32.0 } else { 0.0 };
-            let take_extra = if records {
+            let width = PLAYBACK_WIDTH + if records { RECORD_WIDTH } else { 0.0 };
+            let extra = if records {
                 self.recording.map_or(0.0, |take| take_width(ui, take.0))
             } else {
                 0.0
             };
-            // Dropdowns have fixed widths except for the translated checkbox label.
-            // Reserve its measured text plus the box, guides and all intervening gaps.
-            let proxy_text = ui
-                .painter()
-                .layout_no_wrap(tr!("preview.proxies").into(), theme::body(), color::ink())
-                .size()
-                .x;
-            let reset_width = if crate::preview::view(ui) != View::default() {
-                ui.painter()
-                    .layout_no_wrap(tr!("preview.fit").into(), theme::body(), color::ink())
-                    .size()
-                    .x
-                    + 24.0
-                    + space::S8
-            } else {
-                0.0
-            };
-            // The status caption is at most 88 wide; View Selection is one icon button.
-            let secondary_width = 88.0
-                + 72.0
-                + proxy_text
-                + 24.0
-                + 32.0
-                + 88.0
-                + size::CONTROL
-                + 7.0 * space::S8
-                + reset_width;
-            let full_width = time_width
-                + 5.0 * 28.0
-                + record_extra
-                + take_extra
-                + secondary_width
-                + 3.0 * space::S8;
+            let full_width = time_width + width + extra + options_width + 2.0 * space::S8;
             if inner.width() < full_width {
                 return TransportInput {
                     action: self.compact_transport(ui, inner, r, records, keymap, view_id),
@@ -1366,12 +1375,6 @@ impl Preview {
             let timecode = Rect::from_min_size(inner.left_top(), vec2(time_width, inner.height()));
             timecode_label(ui, timecode, &r.timecodes(), theme::timecode());
             let records = records.then_some(self.recording);
-            // Five buttons, then Record after a wider gap; a take adds its time and meter.
-            let width = 5.0 * 28.0 + records.map_or(0.0, |_| 28.0 + space::S4);
-            let extra = match records {
-                Some(Some(take)) => take_width(ui, take.0),
-                _ => 0.0,
-            };
             // The dropdowns first, so the buttons can stay clear of them in a narrow panel.
             let rtl = Layout::right_to_left(Align::Center);
             let right = ui.scope_builder(UiBuilder::new().max_rect(inner).layout(rtl), |ui| {
@@ -1419,12 +1422,21 @@ impl Preview {
                 },
             );
         } else {
-            ui.scope_builder(UiBuilder::new().max_rect(bar), |ui| {
-                ui.horizontal_centered(|ui| {
+            let row = inner.with_min_y(inner.bottom() - TRANSPORT_ROW);
+            ui.scope_builder(
+                UiBuilder::new()
+                    .max_rect(row)
+                    .layout(Layout::right_to_left(Align::Center)),
+                |ui| {
                     ui.spacing_mut().item_spacing.x = space::S8;
-                    self.dropdowns(ui, view_id);
-                });
-            });
+                    if row.width() >= options_width {
+                        self.dropdowns(ui, view_id);
+                    } else {
+                        let more = ui.add(Button::icon(icon::ELLIPSIS, tr!("preview.more")));
+                        egui::Popup::menu(&more).show(|ui| self.dropdowns(ui, view_id));
+                    }
+                },
+            );
         }
         TransportInput { action, seek }
     }
@@ -1479,7 +1491,7 @@ impl Preview {
         keymap: &Keymap,
         view_id: egui::Id,
     ) -> Option<&'static str> {
-        let stacked = inner.height() > size::HEADER;
+        let stacked = inner.height() > TRANSPORT_ROW;
         let timecode = row.timecodes();
         let desired = ui
             .painter()
@@ -1496,7 +1508,7 @@ impl Preview {
             .layout_no_wrap(timecode.clone(), font.clone(), color::ink())
             .size()
             .x;
-        let row_rect = inner.with_min_y(inner.bottom() - size::HEADER);
+        let row_rect = inner.with_min_y(inner.bottom() - TRANSPORT_ROW);
         if stacked {
             let info = inner.with_max_y(row_rect.top());
             timecode_label(
@@ -1510,17 +1522,21 @@ impl Preview {
         let time_budget = if stacked { 0.0 } else { time_width };
         let take_budget = take.map_or(0.0, |t| take_width(ui, t.0).min(TAKE_WIDTH));
         let left_budget = if stacked { take_budget } else { time_budget };
-        let right_budget = 2.0 * (size::CONTROL + space::S8)
+        let right_budget = TRANSPORT_CONTROL
             + if !stacked && take.is_some() {
                 take_budget + space::S8
             } else {
                 0.0
             };
-        let record_width = if records { 32.0 } else { 0.0 };
+        let record_width = if records { RECORD_WIDTH } else { 0.0 };
         let navigation = row_rect.width()
-            >= 140.0 + record_width + 2.0 * (left_budget.max(right_budget) + space::S8);
-        let buttons_width = if navigation { 140.0 } else { size::CONTROL } + record_width;
-        let more_rect = row_rect.with_min_x(row_rect.right() - size::CONTROL);
+            >= PLAYBACK_WIDTH + record_width + left_budget + right_budget + 2.0 * space::S8;
+        let buttons_width = if navigation {
+            PLAYBACK_WIDTH
+        } else {
+            TRANSPORT_CONTROL
+        } + record_width;
+        let more_rect = row_rect.with_min_x(row_rect.right() - TRANSPORT_CONTROL);
         let min_x = row_rect.left()
             + if stacked {
                 0.0
@@ -1531,7 +1547,7 @@ impl Preview {
         let left = (row_rect.center().x - buttons_width / 2.0).clamp(min_x, max_x.max(min_x));
         let controls = Rect::from_min_size(
             pos2(left, row_rect.top()),
-            vec2(buttons_width, size::HEADER),
+            vec2(buttons_width, TRANSPORT_ROW),
         );
         if !stacked {
             let info = row_rect.with_max_x(row_rect.left() + time_width);
@@ -1626,7 +1642,7 @@ impl Preview {
         if ui
             .add(
                 Dropdown::new(&mut zoom, &zooms)
-                    .width(88.0)
+                    .width(ZOOM_WIDTH)
                     .placeholder(tr!("preview.view_selection")),
             )
             .on_hover_text(tr!("preview.pan_hint"))
@@ -1680,7 +1696,7 @@ impl Preview {
         }
         let qualities = QUALITIES.map(|q| q.0());
         if ui
-            .add(Dropdown::new(&mut self.quality, &qualities).width(72.0))
+            .add(Dropdown::new(&mut self.quality, &qualities).width(QUALITY_WIDTH))
             .on_hover_text(tr!("preview.resolution"))
             .changed()
         {
@@ -1703,8 +1719,9 @@ impl Preview {
         }
         // Beside the checkbox it describes; passive, so it never reads as a button.
         self.status_label(ui, on);
-        let glyph = egui::RichText::new(icon::GRID).font(theme::icon_font());
-        let guides = ui.menu_button(glyph, |ui| {
+        let name = tr!("preview.guides");
+        let guides = ui.add(Button::icon(icon::GRID, name)).on_hover_text(name);
+        egui::Popup::menu(&guides).show(|ui| {
             let o = &mut self.overlays;
             ui.add(Checkbox::new(&mut o.safe, tr!("preview.safe_areas")));
             ui.add(Checkbox::new(&mut o.thirds, tr!("preview.thirds")));
@@ -1716,10 +1733,6 @@ impl Preview {
                 ));
             }
         });
-        guides.response.widget_info(|| {
-            egui::WidgetInfo::labeled(egui::WidgetType::Button, true, tr!("preview.guides"))
-        });
-        guides.response.on_hover_text(tr!("preview.guides"));
     }
     fn refresh_status_jobs(&mut self, now: std::time::Instant) -> bool {
         let revision = self.proxies.revision();
@@ -1831,7 +1844,7 @@ fn take_readout(ui: &mut Ui, (elapsed, level): (std::time::Duration, f32), width
     let text_width = (width - meter_width - space::S4).max(0.0);
     ui.spacing_mut().item_spacing.x = space::S4;
     ui.add_sized(
-        vec2(text_width, size::CONTROL),
+        vec2(text_width, TRANSPORT_CONTROL),
         egui::Label::new(
             egui::RichText::new(&text)
                 .font(theme::body())
@@ -1914,12 +1927,39 @@ fn timecode_label(ui: &mut Ui, rect: Rect, text: &str, font: egui::FontId) {
     .on_hover_text(text);
 }
 
+const TRANSPORT_CONTROL: f32 = j_ui::tokens::size::CONTROL;
+const TRANSPORT_ROW: f32 = TRANSPORT_CONTROL + 2.0 * space::S4;
+const PLAYBACK_WIDTH: f32 = 5.0 * TRANSPORT_CONTROL + 4.0 * space::S4;
+const RECORD_WIDTH: f32 = TRANSPORT_CONTROL + 2.0 * space::S4;
+const ZOOM_WIDTH: f32 = 104.0;
+const QUALITY_WIDTH: f32 = 88.0;
+
+fn display_controls_width(ui: &Ui) -> f32 {
+    let width = |label: &str, font| {
+        ui.painter()
+            .layout_no_wrap(label.into(), font, color::ink())
+            .size()
+            .x
+            .ceil()
+    };
+    let proxies = size::selection() + space::S8 + width(tr!("preview.proxies"), theme::body());
+    let reset = if view(ui) != View::default() {
+        width(tr!("preview.fit"), theme::body_strong())
+            + 2.0 * (space::button_pad() + 1.0)
+            + space::S8
+    } else {
+        0.0
+    };
+    // Reserve room for the passive status caption when proxies are enabled or playback struggles.
+    ZOOM_WIDTH + QUALITY_WIDTH + 2.0 * TRANSPORT_CONTROL + proxies + 5.0 * space::S8 + 88.0 + reset
+}
+
 /// At the minimum panel width the full current / total pair gets its own row.
 fn transport_height(width: f32) -> f32 {
     if width < 600.0 {
-        2.0 * size::HEADER
+        TRANSPORT_ROW + size::HEADER
     } else {
-        size::HEADER
+        TRANSPORT_ROW
     }
 }
 
@@ -2430,7 +2470,7 @@ mod program_tests {
 
     impl eframe::App for Program {
         fn ui(&mut self, ui: &mut Ui, _frame: &mut eframe::Frame) {
-            if j_ui::test_support::install_theme(ui, &mut self.fresh) {
+            if crate::test_util::install_theme(ui, &mut self.fresh) {
                 return;
             }
             let project = self.history.project();
@@ -2514,7 +2554,7 @@ mod program_tests {
         h.run();
         let img = h.render().unwrap();
         let px = |pt: f32| (pt * ppp).round() as u32;
-        let (top, bottom) = (px(size[1] - size::HEADER), px(size[1]));
+        let (top, bottom) = (px(size[1] - TRANSPORT_ROW), px(size[1]));
         let bg = *img.get_pixel(0, bottom - 1);
         let ink = |x, y| {
             let p = img.get_pixel(x, y);
@@ -2550,13 +2590,13 @@ mod program_tests {
         for ppp in [1.0, 1.5] {
             let (centre, items) = transport_ink([1280.0, 360.0], ppp, None);
             // Current time, separator and total; 5 buttons, Record, guides, checkbox box
-            // and label, 2 dropdowns, and View Selection's glyph (two runs of ink). With
+            // and label, 2 dropdowns, and View Selection's glyph. With
             // proxies off the passive status caption has nothing to say.
-            assert_eq!(items.len(), 16, "@{ppp}x: {items:?}");
+            assert_eq!(items.len(), 15, "@{ppp}x: {items:?}");
             // While recording: Stop, its elapsed time and meter join the row.
             let take = Some((std::time::Duration::from_secs(72), 0.5));
             let (_, recording) = transport_ink([1280.0, 360.0], ppp, take);
-            assert_eq!(recording.len(), 18, "@{ppp}x: {recording:?}");
+            assert_eq!(recording.len(), 17, "@{ppp}x: {recording:?}");
             for i in items.iter().chain(&recording) {
                 assert!(
                     (i.1 - centre).abs() <= 1.0,
@@ -2667,7 +2707,7 @@ mod program_tests {
             .with_size([640.0, 360.0])
             .build_ui_state(
                 move |ui, p: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     p.show_source(ui, &project, &HashSet::new(), &Keymap::default());
@@ -2709,7 +2749,7 @@ mod program_tests {
             .with_size([640.0, 360.0])
             .build_ui_state(
                 move |ui, p: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     p.show_source(ui, &project, &HashSet::new(), &Keymap::default());
@@ -2777,7 +2817,7 @@ mod program_tests {
                 .with_size([640.0, 360.0])
                 .build_ui_state(
                     move |ui, p: &mut Preview| {
-                        if j_ui::test_support::install_theme(ui, &mut fresh) {
+                        if crate::test_util::install_theme(ui, &mut fresh) {
                             return;
                         }
                         p.show_source(ui, &project, &HashSet::new(), &Keymap::default());
@@ -2856,7 +2896,7 @@ mod program_tests {
             .with_size([640.0, 360.0])
             .build_ui_state(
                 move |ui, preview: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     preview.show_source(ui, &drawn_project, &HashSet::new(), &Keymap::default());
@@ -3017,11 +3057,11 @@ mod viewer_fit_tests {
         let mut fresh = true;
         let mut h = Harness::builder().with_size([640.0, 480.0]).build_ui_state(
             move |ui, state: &mut State| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 let source = state.active == 1;
-                j_ui::panel::Panel::tabbed(&["Program", "Source"], &mut state.active)
+                crate::editor::panel::Panel::tabbed(&["Program", "Source"], &mut state.active)
                     .embedded(true)
                     .show(ui, |ui| {
                         if source {
@@ -3126,7 +3166,7 @@ mod viewer_fit_tests {
 
     impl eframe::App for Viewer {
         fn ui(&mut self, ui: &mut Ui, _: &mut eframe::Frame) {
-            if j_ui::test_support::install_theme(ui, &mut self.fresh) {
+            if crate::test_util::install_theme(ui, &mut self.fresh) {
                 return;
             }
             self.key = view_id(ui);
@@ -3600,7 +3640,7 @@ mod audit_transport_tests {
             .with_pixels_per_point(scale)
             .build_ui_state(
                 move |ui, s: &mut RowState| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     s.bounds = ui.max_rect();
@@ -3805,7 +3845,18 @@ mod audit_transport_tests {
             assert!((buttons.center().x - h.state().bounds.center().x).abs() <= 2.0);
             let pair = h.get_by_label("00:06:51:15 / 00:30:00:00").rect();
             assert!(pair.right() < buttons.left());
-            assert!(h.get_by_label(tr!("preview.proxies")).rect().left() > buttons.right());
+            for label in [
+                tr!("preview.guides"),
+                tr!("preview.proxies"),
+                tr!("preview.full"),
+                tr!("preview.view_selection"),
+                tr!("preview.fit"),
+            ] {
+                let control = h.get_by_label(label).rect();
+                assert_eq!(control.height(), TRANSPORT_CONTROL);
+                assert_eq!(control.center().y, buttons.center().y);
+                assert!(control.left() > buttons.right());
+            }
         }
     }
 
@@ -3906,7 +3957,7 @@ mod audit_transport_tests {
             .send((path, Time(0), Err("stale decode".into())))
             .unwrap();
         let ctx = egui::Context::default();
-        theme::install(&ctx);
+        crate::editor::install(&ctx);
         let mut frame_output = ctx.run_ui(Default::default(), |ui| {
             preview.show_source(ui, history.project(), &HashSet::new(), &Keymap::default());
         });
@@ -4069,7 +4120,7 @@ mod status_summary_tests {
             .with_size([480.0, 540.0])
             .build_ui_state(
                 move |ui, preview: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     preview.status_label(ui, true);
@@ -4160,7 +4211,7 @@ mod status_summary_tests {
             .with_size([480.0, 540.0])
             .build_ui_state(
                 move |ui, preview: &mut Preview| {
-                    if j_ui::test_support::install_theme(ui, &mut fresh) {
+                    if crate::test_util::install_theme(ui, &mut fresh) {
                         return;
                     }
                     preview.status_label(ui, true);

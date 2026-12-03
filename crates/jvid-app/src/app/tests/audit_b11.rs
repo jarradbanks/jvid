@@ -307,7 +307,7 @@ fn audit_452_modal_does_not_stop_an_active_take() {
     app.on_welcome = false;
     app.preferences.open(Vec::new(), None);
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
     h.run_steps(3);

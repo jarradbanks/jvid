@@ -25,6 +25,7 @@ mod timeline_tools;
 mod tutorials;
 mod ui_polish;
 mod updates;
+mod window;
 mod workflow_integration;
 
 const SIZES: [[f32; 2]; 2] = [[1280.0, 720.0], [1920.0, 1080.0]];
@@ -136,39 +137,31 @@ impl Shot {
         self.panels.iter().find(|(t, _)| *t == tab).unwrap().1
     }
 
-    /// Runs of pixels that are neither Ground nor Panel, as (start, len) in pixel coords.
-    fn runs(&self, points: impl Iterator<Item = (u32, u32)>, vertical: bool) -> Vec<(u32, u32)> {
+    /// Vertical runs of pixels that are neither Ground nor Panel, as (start, len).
+    fn runs(&self, points: impl Iterator<Item = (u32, u32)>) -> Vec<(u32, u32)> {
         let mut runs: Vec<(u32, u32)> = Vec::new();
         for (x, y) in points {
             let c = self.at(x, y);
             if near(c, color::ground()) || near(c, color::panel()) {
                 continue;
             }
-            let i = if vertical { y } else { x };
             match runs.last_mut() {
-                Some((start, len)) if *start + *len == i => *len += 1,
-                _ => runs.push((i, 1)),
+                Some((start, len)) if *start + *len == y => *len += 1,
+                _ => runs.push((y, 1)),
             }
         }
         runs
     }
 
-    /// The x of the panel's left border, on its header's centre row.
-    fn left_border(&self, r: Rect) -> u32 {
-        let y = self.px(r.top() + size::HEADER / 2.0);
-        let x = self.px(r.left()) - 2;
-        (x..)
-            .find(|&x| near(self.at(x, y), color::border()))
-            .unwrap()
-    }
-
-    /// Top border, header divider and bottom border, down a column near the panel's
-    /// right edge, clear of the rounded corners.
+    /// Header dividers down a column clear of the dock tab's close button.
     fn column(&self, r: Rect) -> Vec<(u32, u32)> {
         let x = self.px(r.right() - 12.0);
+        let header_x = self.px(r.right() - 36.0);
+        let header_bottom = self.px(r.top() + size::HEADER);
         self.runs(
-            (self.px(r.top())..self.px(r.bottom())).map(|y| (x, y)),
-            true,
+            (self.px(r.top()) + 1..self.px(r.bottom()))
+                .map(|y| (if y < header_bottom { header_x } else { x }, y))
+                .filter(|&(x, y)| y >= header_bottom || !near(self.at(x, y), color::raised())),
         )
     }
 
@@ -262,7 +255,7 @@ fn header_lines_and_baselines_run_straight() {
         for row in s.rows() {
             let lines: Vec<_> = row
                 .iter()
-                .map(|&(t, r)| (t, s.column(r)[1], s.label(r).2))
+                .map(|&(t, r)| (t, s.column(r)[0], s.label(r).2))
                 .collect();
             let (_, divider, baseline) = lines[0];
             for &(t, d, b) in &lines {
@@ -283,61 +276,78 @@ fn hairlines_are_one_physical_pixel() {
             let down = s.column(r);
             let ctx = format!("{}: {t:?} down {down:?}", s.ctx);
             let lines = if matches!(t, Tab::Media | Tab::Preview) {
-                4
+                2
             } else {
-                3
+                1
             };
             assert_eq!(down.len(), lines, "{ctx}");
             assert!(down.iter().all(|r| r.1 == 1), "{ctx}");
-            assert_eq!(down[1].0 - down[0].0, s.px(size::HEADER) - 1, "{ctx}");
+            assert_eq!(down[0].0, s.px(r.top() + size::HEADER) - 1, "{ctx}");
         }
-        for row in s.rows() {
-            // The timeline isn't empty: its lanes are Field.
-            if row.iter().any(|(t, _)| *t == Tab::Timeline) {
-                continue;
-            }
-            // Across the (empty) content of every panel in the row, gutters included,
-            // above the media bin's pinned Import button.
-            let y = s.px(row[0].1.bottom() - 56.0);
-            let across = s.runs((0..s.width).map(|x| (x, y)), false);
-            assert_eq!(across.len(), 2 * row.len(), "{}: {across:?}", s.ctx);
-            assert!(across.iter().all(|r| r.1 == 1), "{}: {across:?}", s.ctx);
+        let [media, preview, inspector, timeline] =
+            [Tab::Media, Tab::Preview, Tab::Inspector, Tab::Timeline].map(|tab| s.panel(tab));
+        let y = s.px(media.bottom() - 56.0);
+        for (left, right) in [(media, preview), (preview, inspector)] {
+            let x = s.px(left.right());
+            assert_eq!(s.px(right.left()), x, "{}", s.ctx);
+            assert!(near(s.at(x - 1, y), color::panel()));
+            assert!(near(s.at(x, y), color::border()));
+            assert!(near(s.at(x + 1, y), color::panel()));
         }
+        let x = s.px(media.center().x);
+        let y = s.px(media.bottom());
+        assert_eq!(s.px(timeline.top()), y, "{}", s.ctx);
+        assert!(near(s.at(x, y - 1), color::panel()));
+        assert!(near(s.at(x, y), color::border()));
+        assert!(near(s.at(x, y + 1), color::raised()));
     }
 }
 
 #[test]
-fn titles_start_twelve_in() {
+fn headers_fill_their_panels_and_body_uses_the_inset() {
     if !gpu() {
         return;
     }
     for s in shots() {
-        let titled = |t: &Tab| ![Tab::Preview, Tab::Media].contains(t);
-        for (t, r) in s.panels.iter().filter(|(t, _)| titled(t)) {
-            let inset = s.left_border(*r) + s.px(space::INSET);
-            let left = s.label(*r).0;
-            // Inter's left side bearing is under 1pt.
+        for (tab, r) in &s.panels {
+            let left = s.px(r.left());
+            let right = s.px(r.right());
+            let top = s.px(r.top());
+            let bottom = s.px(r.bottom());
+            for x in [left + 2, right - 3] {
+                assert!(near(s.at(x, top + 2), color::raised()), "{} {tab:?}", s.ctx);
+                assert!(
+                    near(s.at(x, bottom - 3), color::panel()),
+                    "{} {tab:?}",
+                    s.ctx
+                );
+            }
+            let y = s.px(r.top() + size::HEADER / 2.0);
+            let ink = (s.px(r.left()) + 1..s.px(r.right()))
+                .filter(|&x| is_text(s.at(x, y)))
+                .collect::<Vec<_>>();
+            let centre = (*ink.first().unwrap() + *ink.last().unwrap()) as f32 / 2.0;
             assert!(
-                (inset..=inset + s.px(1.0)).contains(&left),
-                "{}: {t:?} title starts at {left}, not {inset}",
+                (centre - s.px(r.center().x) as f32).abs() <= s.ppp * 3.0,
+                "{} {tab:?}",
                 s.ctx
             );
         }
-        // The tabbed panels: the tab group starts 4px in, so the active pill does too
-        // once it is the first tab.
-        let mut h = harness([1280.0, 720.0], s.ppp);
-        h.state_mut().preview_active = 0;
-        h.run();
-        let s2 = Shot::take(&mut h, s.ctx.clone());
-        for tab in [Tab::Preview, Tab::Media] {
-            let r = s2.panel(tab);
-            let y = s2.px(r.top() + size::HEADER / 2.0);
-            let border = s2.left_border(r);
-            let pill = (border..)
-                .find(|&x| near(s2.at(x, y), color::raised()))
-                .unwrap();
-            assert_eq!(pill - border, s2.px(space::S4), "{}: {tab:?}", s2.ctx);
-        }
+        let media = s.panel(Tab::Media);
+        let y = s.px(media.top() + size::HEADER / 2.0);
+        let left = s.px(media.left());
+        let right = s.px(media.right());
+        assert!(near(s.at(left + 1, y), color::raised()));
+        assert!(near(s.at(right - 2, y), color::raised()));
+        let import = s.px(media.bottom() - space::S8 - j_ui::tokens::size::CONTROL / 2.0);
+        assert!(near(
+            s.at(left + s.px(space::INSET + 3.0), import),
+            color::button_fill()
+        ));
+        assert!(near(
+            s.at(left + s.px(space::INSET - 2.0), import),
+            color::panel()
+        ));
     }
 }
 
@@ -624,23 +634,38 @@ fn undo_redo_and_dirty_marker_follow_history() {
     let mut h = plain_harness();
     h.state_mut().on_welcome = false;
     h.run();
-    assert!(!enabled(&h, "Undo") && !enabled(&h, "Redo"));
+    let menu_label = |id| {
+        let (name, keys) = h.state().keymap.label(id);
+        format!("{name} {keys}")
+    };
+    let undo = menu_label("undo");
+    let redo = menu_label("redo");
+    h.get_by_label("Edit").click();
+    h.run();
+    assert!(!enabled(&h, &undo) && !enabled(&h, &redo));
     assert_eq!(h.state().window_title, "Untitled — jvid");
 
     let asset = Command::AddAsset(PathBuf::from("a.mkv"));
     h.state_mut().history.apply(asset).unwrap();
     h.run();
-    assert!(enabled(&h, "Undo") && !enabled(&h, "Redo"));
+    assert!(enabled(&h, &undo) && !enabled(&h, &redo));
     assert_eq!(h.state().window_title, "Untitled • — jvid");
 
-    h.get_by_label("Undo").click();
+    h.get_by_label(&undo).click();
     h.run();
-    assert!(!enabled(&h, "Undo") && enabled(&h, "Redo"));
     assert_eq!(h.state().window_title, "Untitled — jvid");
 
-    h.get_by_label("Redo").click();
+    h.get_by_label("Edit").click();
     h.run();
-    assert!(enabled(&h, "Undo") && !enabled(&h, "Redo"));
+    assert!(!enabled(&h, &undo) && enabled(&h, &redo));
+    h.key_press(egui::Key::Escape);
+    h.run();
+    h.key_press_modifiers(
+        egui::Modifiers::COMMAND | egui::Modifiers::SHIFT,
+        egui::Key::Z,
+    );
+    h.run();
+    assert!(h.state().history.can_undo() && !h.state().history.can_redo());
     assert_eq!(h.state().window_title, "Untitled • — jvid");
 
     let path = std::env::temp_dir().join(format!("jvid-dirty-{}.jvid", std::process::id()));
@@ -889,6 +914,16 @@ fn welcome_snapshots() {
     let mut results = egui_kittest::SnapshotResults::new();
     for (size, ppp) in configs() {
         let mut h = snapshot_harness(size, ppp);
+        let presets = h
+            .get_by_label("New Project")
+            .rect()
+            .union(h.get_by_label("Open Project…").rect());
+        let fps = ["30 fps", "60 fps"].map(|label| h.get_by_label(label).rect());
+        let row = fps[0].union(fps[1]);
+        assert!((row.left() - presets.left() - 3.0).abs() < 1.0);
+        assert!((presets.right() - row.right() - 3.0).abs() < 1.0);
+        assert!((fps[0].width() - fps[1].width()).abs() < 1.0);
+        assert_eq!(fps[0].center().y, fps[1].center().y);
         results.add(h.try_snapshot(format!("welcome_{}x{}_{ppp}x", size[0], size[1])));
     }
     // Recent projects (no posters: their media doesn't exist) and a fixed preset picked.
@@ -1261,7 +1296,7 @@ fn file_menu_saves_exports_and_shows_keymap_shortcuts() {
     h.run();
     h.get_by_label("File").click();
     h.run();
-    assert!(h.query_by_label("Open Recent ⏵").is_some());
+    assert!(h.query_by_label("Open Recent").is_some());
     for id in [
         "new_project",
         "open_project",
@@ -1310,7 +1345,16 @@ fn edit_menu_opens_preferences_and_the_project_menu_keeps_project_settings() {
 
     h.get_by_label("Edit").click();
     h.run();
-    h.get_by_label("Preferences…").scroll_to_me();
+    let workspaces = h.get_by_label("Workspaces").rect().center();
+    window::pointer_click(&mut h, workspaces);
+    h.run();
+    let captions = h.get_by_label("Captions Workspace").rect().center();
+    window::pointer_click(&mut h, captions);
+    h.run();
+    assert!(h.state().dock.find_tab(&Tab::Captions).is_some());
+    assert!(h.query_by_label("Workspaces").is_none());
+
+    h.get_by_label("Edit").click();
     h.run();
     assert!(
         h.ctx
@@ -1325,7 +1369,7 @@ fn edit_menu_opens_preferences_and_the_project_menu_keeps_project_settings() {
 
 #[test]
 #[ignore = "changes global locale; run this test in isolation"]
-fn translated_edit_menu_scrolls_to_preferences_at_minimum_size_and_high_dpi() {
+fn translated_edit_menu_fits_preferences_at_minimum_size_and_high_dpi() {
     struct Restore(&'static str);
     impl Drop for Restore {
         fn drop(&mut self) {
@@ -1335,7 +1379,8 @@ fn translated_edit_menu_scrolls_to_preferences_at_minimum_size_and_high_dpi() {
     let _restore = Restore(j_ui::i18n::language());
     for language in ["de", "pt-BR"] {
         j_ui::i18n::set_language(language);
-        for (size, scale) in [([960.0, 540.0], 1.0), ([640.0, 400.0], 1.5)] {
+        for scale in SCALES {
+            let size = [960.0, 600.0];
             let mut h = builder(size, scale).build_eframe(|cc| App::new(cc, &Default::default()));
             h.run();
             h.state_mut().on_welcome = false;
@@ -1343,8 +1388,6 @@ fn translated_edit_menu_scrolls_to_preferences_at_minimum_size_and_high_dpi() {
             h.get_by_label(crate::i18n::tr!("menu.edit")).click();
             h.run();
             let label = crate::i18n::tr!("menu.preferences");
-            h.get_by_label(label).scroll_to_me();
-            h.run();
             let viewport = h.ctx.content_rect();
             assert!(
                 viewport.contains_rect(h.get_by_label(label).rect()),
@@ -1516,11 +1559,13 @@ fn each_text_tile_shows_its_preset_on_the_frame() {
     let rows = |a: &[[u8; 4]], b: &[[u8; 4]]| {
         let w = thumb("Title").width() as usize - 1;
         let n = a.len() / w;
+        let corners = usize::from(crate::editor::tokens::radius::SMALL) + 1;
         (0..n)
             .filter(|y| {
-                // Columns differ by a subpixel of resampling; a preset by far more.
+                // Compare artwork inside the mask, where subpixel placement only affects resampling.
                 let far = |(p, q): (&[u8; 4], &[u8; 4])| (0..3).any(|c| p[c].abs_diff(q[c]) > 48);
-                a[y * w..][..w].iter().zip(&b[y * w..][..w]).any(far)
+                let content = y * w + corners..(y + 1) * w - corners;
+                a[content.clone()].iter().zip(&b[content]).any(far)
             })
             .map(|y| y as f32 / n as f32)
             .collect::<Vec<_>>()
@@ -1741,8 +1786,9 @@ fn title_harness_with_text(
     let path = h.state().dock.find_tab(&Tab::Preview).unwrap();
     let viewport = h.state().dock.leaf(path.node_path()).unwrap().viewport;
     assert!(r.contains_rect(viewport));
-    // The view selector and transport are both 32pt; their offsets cancel inside the body.
-    let center = viewport.center();
+    let seek = h.get_by_label(tr!("preview.position")).rect();
+    let image_top = viewport.top() + size::HEADER + space::S8;
+    let center = egui::pos2(seek.center().x, (image_top + seek.top()) / 2.0);
     (h, id, center)
 }
 
@@ -1808,8 +1854,8 @@ fn a_selected_title_puts_text_video_and_effects_tabs_in_the_inspector_header() {
     let s = Shot::take(&mut h, "title".into());
     let (preview, inspector) = (s.panel(Tab::Preview), s.panel(Tab::Inspector));
     assert_eq!(
-        s.column(inspector)[1],
-        s.column(preview)[1],
+        s.column(inspector)[0],
+        s.column(preview)[0],
         "header divider"
     );
     assert_eq!(s.label(inspector).2, s.label(preview).2, "header baseline");
@@ -2134,10 +2180,10 @@ fn up_over_an_eq_band_nudges_it_and_not_the_playhead() {
         let clip = &seq.track(track).unwrap().clips()[0];
         clip.transform.audio_fx.eq.bands[5]
     };
-    let at = h
-        .get_by_role_and_label(egui::accesskit::Role::Slider, "1 kHz")
-        .rect()
-        .center();
+    let slider = egui::accesskit::Role::Slider;
+    h.get_by_role_and_label(slider, "1 kHz").scroll_to_me();
+    h.run_steps(4);
+    let at = h.get_by_role_and_label(slider, "1 kHz").rect().center();
     h.hover_at(at);
     h.run();
     h.key_press(egui::Key::ArrowUp);
@@ -2552,9 +2598,17 @@ fn audit_433_close_cancel_finalizes_clean_armed_take_and_keeps_one_undo_edit() {
 fn audit_433_window_close_finalizes_before_offering_save() {
     let (app, dir, wav, start) = recording_app("window-close", true);
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
+    h.run_steps(2);
+    let close = h.get_by_label("Close").rect().center();
+    window::pointer_click(&mut h, close);
+    assert!(
+        h.output().viewport_output[&egui::ViewportId::ROOT]
+            .commands
+            .contains(&ViewportCommand::Close)
+    );
     h.input_mut()
         .viewports
         .entry(egui::ViewportId::ROOT)
@@ -2744,7 +2798,7 @@ fn audit_437_open_with_reused_ids_clears_selection_clipboard_and_source() {
     let before = app.history.project().clone();
     app.on_welcome = false;
     let mut h = builder([1280.0, 720.0], 1.0).build_eframe(move |cc| {
-        theme::install(&cc.egui_ctx);
+        crate::editor::install(&cc.egui_ctx);
         app
     });
     h.run_steps(2);

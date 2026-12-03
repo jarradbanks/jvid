@@ -237,7 +237,7 @@ mod tests {
         let mut fresh = true;
         Harness::new_ui_state(
             move |ui, (palette, map, fired)| {
-                if !j_ui::test_support::install_theme(ui, &mut fresh)
+                if !crate::test_util::install_theme(ui, &mut fresh)
                     && let Some(id) = palette.show(ui, map, |id| {
                         Applicability::when(id != "export", "export.nothing")
                     })
@@ -308,7 +308,7 @@ mod tests {
         let mut fresh = true;
         let mut h = Harness::new_ui_state(
             move |ui, (palette, text)| {
-                if j_ui::test_support::install_theme(ui, &mut fresh) {
+                if crate::test_util::install_theme(ui, &mut fresh) {
                     return;
                 }
                 ui.add(egui::TextEdit::singleline(text).id(Id::new("prior_input")));

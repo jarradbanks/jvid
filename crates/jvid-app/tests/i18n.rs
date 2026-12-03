@@ -58,6 +58,13 @@ fn has(h: &Harness<'_, impl Sized>, label: &str) -> bool {
     h.query_all_by_label(label).next().is_some()
 }
 
+fn edit(h: &mut Harness<'_, App>, action: &str) {
+    h.get_by_label("Edit").click();
+    h.run();
+    h.get_by_label(action).click();
+    h.run();
+}
+
 #[test]
 fn editor_menus_inspector_and_dialogs_show_spanish() {
     if !isolated() {
@@ -95,8 +102,12 @@ fn editor_menus_inspector_and_dialogs_show_spanish() {
 
     h.get_by_label("Edición").click();
     h.run();
+    h.get_by_label("Espacios de trabajo").click();
+    h.run();
     assert!(has(&h, "Restablecer distribución de paneles"));
-    h.get_by_label("Preferencias…").scroll_to_me();
+    h.key_press(egui::Key::Escape);
+    h.run();
+    h.get_by_label("Edición").click();
     h.run();
     h.get_by_label("Preferencias…").click();
     h.run();
@@ -157,8 +168,6 @@ fn titled_project(labels: [&str; 6]) -> Harness<'static, App> {
     h.run();
     h.get_by_label(edit).click();
     h.run();
-    h.get_by_label(select_all).scroll_to_me();
-    h.run();
     h.get_by_label(select_all).click();
     h.run();
     h
@@ -171,6 +180,8 @@ fn selected_clip_inspector_switches_live() {
     }
     let _es = switch("es");
     let mut h = titled_project(ES);
+    h.set_size(egui::vec2(1280.0, 1080.0));
+    h.run();
     let spanish = [
         "Fuente",
         "Contorno",
@@ -243,13 +254,11 @@ fn selected_clip_inspector_switches_live() {
         "opacity section reopened"
     );
 
-    h.get_by_label("Undo").click();
-    h.run();
+    edit(&mut h, "Undo Ctrl+Z");
     assert!(has(&h, "Transform"), "selection lost");
     click_rightmost(&mut h, "Text");
     assert_eq!(content(&h).as_deref(), Some("Título"));
-    h.get_by_label("Redo").click();
-    h.run();
+    edit(&mut h, "Redo Ctrl+Shift+Z");
     assert_eq!(content(&h).as_deref(), Some("Título, toma 3"));
 }
 
@@ -387,14 +396,12 @@ fn bundled_effects_and_keyframe_lanes_switch_live() {
     );
 
     // Keys are stored by id, so undo removes the effect's lane and redo brings back the same one.
-    h.get_by_label("Undo").click();
-    h.run();
+    edit(&mut h, "Undo Ctrl+Z");
     let shown = painted(&h);
     assert!(
         shown.iter().any(|t| t == "Position") && !shown.iter().any(|t| t == "Vignette · Strength")
     );
-    h.get_by_label("Redo").click();
-    h.run();
+    edit(&mut h, "Redo Ctrl+Shift+Z");
     assert!(painted(&h).iter().any(|t| t == "Vignette · Strength"));
     h.get_by_label("Add Effect").scroll_to_me();
     h.run();
@@ -403,12 +410,10 @@ fn bundled_effects_and_keyframe_lanes_switch_live() {
     assert!(has(&h, "Film Grain") && has(&h, "Chromatic Aberration"));
 }
 
-/// 960 physical px at 150 % display scaling, in points: narrower than the minimum app.rs asks
-/// for (`with_min_inner_size([960.0, 600.0])`, in logical points). Whether each platform's window
-/// manager enforces that minimum isn't verified.
-const NARROWEST: f32 = 640.0;
+/// The Render Queue can be docked in half the default window width.
+const QUEUE_WIDTH: f32 = 640.0;
 
-/// Labels of everything that reaches past the right edge of the narrowest window.
+/// Labels of everything that reaches past the viewport's right edge.
 fn spills(h: &Harness<'_, impl Sized>) -> Vec<String> {
     let root = h.root();
     root.children_recursive()
@@ -417,7 +422,8 @@ fn spills(h: &Harness<'_, impl Sized>) -> Vec<String> {
             let a = n.accesskit_node();
             // A path longer than its text field scrolls inside it, in any language.
             let in_field = a.parent().is_some_and(|p| p.role() == Role::TextInput);
-            (r.x1 > NARROWEST as f64 && !in_field).then(|| format!("{:?} {r:?}", a.label()))
+            (r.x1 > f64::from(h.ctx.content_rect().right()) && !in_field)
+                .then(|| format!("{:?} {r:?}", a.label()))
         })
         .collect()
 }
@@ -429,16 +435,14 @@ fn export_dialog_shows_spanish() {
     let mut dialog = ExportDialog::default();
     dialog.open(project.sequence(), "Proyecto");
     let mut fresh = true;
-    let mut h = Harness::builder()
-        .with_size([NARROWEST, 720.0])
-        .build_ui_state(
-            move |ui, d: &mut ExportDialog| {
-                if !install_theme(ui, &mut fresh) {
-                    d.show(ui, &project, &HashSet::new());
-                }
-            },
-            dialog,
-        );
+    let mut h = Harness::builder().with_size([960.0, 600.0]).build_ui_state(
+        move |ui, d: &mut ExportDialog| {
+            if !install_theme(ui, &mut fresh) {
+                d.show(ui, &project, &HashSet::new());
+            }
+        },
+        dialog,
+    );
     h.run();
     assert_eq!(spills(&h), Vec::<String>::new());
     for label in [
@@ -725,7 +729,7 @@ fn long_text_fits_the_editor_and_preferences() {
     assert_eq!(found, Vec::<String>::new());
 }
 
-/// The Export dialog at the narrowest window and the Render Queue at half the default one.
+/// The Export dialog at the 960×600 minimum and the Render Queue at half the default width.
 #[test]
 fn long_text_fits_export_dialog_and_render_queue() {
     let _p = pseudo();
@@ -735,16 +739,14 @@ fn long_text_fits_export_dialog_and_render_queue() {
     dialog.set_path("/exports/Project.mp4".into());
     dialog.open(project.sequence(), "Project");
     let mut fresh = true;
-    let mut h = Harness::builder()
-        .with_size([NARROWEST, 720.0])
-        .build_ui_state(
-            move |ui, d: &mut ExportDialog| {
-                if !install_theme(ui, &mut fresh) {
-                    d.show(ui, &project, &HashSet::new());
-                }
-            },
-            dialog,
-        );
+    let mut h = Harness::builder().with_size([960.0, 600.0]).build_ui_state(
+        move |ui, d: &mut ExportDialog| {
+            if !install_theme(ui, &mut fresh) {
+                d.show(ui, &project, &HashSet::new());
+            }
+        },
+        dialog,
+    );
     h.run();
     let mut found: Vec<String> = clashes(&h)
         .into_iter()
@@ -778,7 +780,7 @@ fn long_text_fits_export_dialog_and_render_queue() {
         let rows = rows.clone();
         let mut fresh = true;
         let mut h = Harness::builder()
-            .with_size([NARROWEST, 280.0])
+            .with_size([QUEUE_WIDTH, 280.0])
             .build_ui(move |ui| {
                 if !install_theme(ui, &mut fresh) {
                     panel(ui, &rows, confirm, true);
