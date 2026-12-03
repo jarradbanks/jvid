@@ -1,11 +1,11 @@
 {
   "schema": 1,
-  "version": "1.1.1",
-  "previous_version": "1.1.0",
-  "bump": "patch",
-  "source_commit": "4260f2fc29bf19dc388d0bfe63b79f2c56b0d4c5",
+  "version": "1.2.0",
+  "previous_version": "1.1.1",
+  "bump": "minor",
+  "source_commit": "f304cf8ef0047d50f69a8c7bfc284f700839d71e",
   "source_branch": "develop",
-  "main_commit": "0f839145b3047df86ae25057ef0cee06840cf0be",
-  "base_commit": "4260f2fc29bf19dc388d0bfe63b79f2c56b0d4c5",
-  "notes_sha256": "73dbb8dd7a44b33c74bddc028237ead9b477da24661bc97b59426e2b599f11d5"
+  "main_commit": "e1ec19d92dd96d63b184d1eb99b0c1ad4e4f992a",
+  "base_commit": "f304cf8ef0047d50f69a8c7bfc284f700839d71e",
+  "notes_sha256": "4c20786a4bd70c69e67d8ba903955d2a437534cc1688be16ca63b207c169e8dd"
 }
