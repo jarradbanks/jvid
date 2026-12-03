@@ -6,11 +6,9 @@ use jvid_core::model::{Project, TrackKind};
 use jvid_core::time::{FLICKS_PER_SECOND, Time};
 
 #[test]
-fn jplay_fixture_imports_three_markers_and_separate_audio_lanes() {
+fn jclip_and_adjacent_jplay_sidecars_import_markers_and_audio_lanes() {
     let dir = tempfile::tempdir().unwrap();
     let media = dir.path().join("my.clutch.mkv");
-    let sidecar = media.with_extension("jplay.json");
-    std::fs::write(&sidecar, include_str!("../testdata/clutch.jplay.json")).unwrap();
     // Tiny real media, with video between the two audio streams. No corpus or GPU needed.
     let output = Process::new("ffmpeg")
         .args([
@@ -47,7 +45,18 @@ fn jplay_fixture_imports_three_markers_and_separate_audio_lanes() {
         String::from_utf8_lossy(&output.stderr)
     );
     jvid_media::ffmpeg::init().unwrap();
+    let fixture = include_bytes!("../testdata/clutch.jplay.json");
+    let adjacent = dir.path().join("my.clutch.jplay.json");
+    std::fs::write(&adjacent, fixture).unwrap();
+    let legacy = jvid_media::probe::probe(&media).unwrap();
+    let metadata = dir.path().join(".jclip/metadata");
+    std::fs::create_dir_all(&metadata).unwrap();
+    let sidecar = metadata.join("my.clutch.mkv.jclip.json");
+    std::fs::rename(&adjacent, &sidecar).unwrap();
+    std::fs::write(&adjacent, "{}").unwrap();
     let probe = jvid_media::probe::probe(&media).unwrap();
+    assert_eq!(std::fs::read(&sidecar).unwrap(), fixture);
+    assert_eq!(probe, legacy);
     assert_eq!(probe.markers.len(), 3);
     assert_eq!(probe.audio_streams, 2);
     let mut history = History::new(Project::default());
