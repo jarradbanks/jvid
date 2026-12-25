@@ -143,7 +143,7 @@ jobs:
         if: runner.os == 'macOS'
         shell: bash
         run: |
-          brew install ffmpeg@7 pkg-config
+          brew install ffmpeg@7 pkg-config gzip
           echo "PKG_CONFIG_PATH=$(brew --prefix ffmpeg@7)/lib/pkgconfig" >> "$GITHUB_ENV"
           echo "MACOSX_DEPLOYMENT_TARGET=15.8.1" >> "$GITHUB_ENV"
           major=$(PKG_CONFIG_PATH="$(brew --prefix ffmpeg@7)/lib/pkgconfig" pkg-config --modversion libavcodec | cut -d. -f1)
