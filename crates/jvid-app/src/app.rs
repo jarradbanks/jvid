@@ -165,7 +165,10 @@ fn view_title(id: &str) -> &'static str {
     }
 }
 
-pub fn run(settings: jvid_core::settings::Settings) -> eframe::Result {
+pub fn run(
+    settings: jvid_core::settings::Settings,
+    flush_log: impl FnOnce() + Send + 'static,
+) -> eframe::Result {
     let profile_root =
         jvid_paths::profile_root().map_err(|error| eframe::Error::AppCreation(Box::new(error)))?;
     // Here rather than in App::new, so tests and embedders pick their own language.
@@ -186,7 +189,8 @@ pub fn run(settings: jvid_core::settings::Settings) -> eframe::Result {
     };
     let update_install = std::sync::Arc::new(std::sync::Mutex::new(None));
     let pending = update_install.clone();
-    let result = recovery::run(options, move |cc, startup_path| {
+    let log: recovery::Log = std::sync::Arc::new(std::sync::Mutex::new(Some(Box::new(flush_log))));
+    let result = recovery::run(options, log.clone(), move |cc, startup_path| {
         #[cfg(all(debug_assertions, feature = "debug-ui"))]
         j_ui_debug::install_from_env(&cc.egui_ctx, "jvid")?;
         #[cfg(all(debug_assertions, feature = "hot-reload"))]
@@ -289,6 +293,8 @@ pub struct App {
     settings_path: Option<PathBuf>,
     /// Where the untitled project autosaves; see [`autosave::untitled`].
     untitled: Option<PathBuf>,
+    // Last so a panic drops the editor before recovery exits ahead of wgpu teardown.
+    recovery: recovery::Guard,
 }
 
 /// A question or error shown in an in-app [`Dialog`].
@@ -433,6 +439,7 @@ impl App {
             tutorials_done: Vec::new(),
             settings_path: None,
             untitled: None,
+            recovery: Default::default(),
         }
     }
 
@@ -512,6 +519,15 @@ impl App {
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case("jvid"))
             {
+                if !path.exists()
+                    && let Some(auto) = autosave::newer(&path)
+                {
+                    self.prompts.push(Prompt::Restore {
+                        path: Some(path),
+                        auto,
+                    });
+                    return;
+                }
                 self.open(path);
             } else {
                 // A media file (jplay's Open in jvid): a Match Source project with it on the timeline.
