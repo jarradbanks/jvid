@@ -244,7 +244,7 @@ class MacSourceTests(unittest.TestCase):
                 path.write_bytes(originals[path])
 
     def test_known_recoveries_never_apply_to_other_inputs(self):
-        for key in (sources.SNUM_RECOVERY, sources.SRT_RECOVERY):
+        for key in (sources.SNUM_RECOVERY, sources.SRT_RECOVERY, sources.LIBRIST_RECOVERY):
             for index in range(len(key)):
                 with self.subTest(provider=key[0], changed_field=index):
                     changed = list(key)
@@ -508,6 +508,24 @@ class MacSourceTests(unittest.TestCase):
         path.write_text(json.dumps(manifest))
         with self.assertRaisesRegex(sources.SourceError, "lack a verified recipe revision"):
             sources._bottle_patch_tap(provider, self.out, self.root)
+
+    def test_bottle_patch_tap_uses_lib_folder_or_flat_recipe(self):
+        provider = {"name": "librist", "recipe": self.recipe, "bottle_identity": {}}
+        manifest = self.out / "providers/librist/bottle-manifest.json"
+        manifest.parent.mkdir(parents=True)
+        prefix = f"https://github.com/homebrew/homebrew-core/blob/{TAP_REVISION}/Formula/"
+        with mock.patch.object(sources, "_git_repository"), \
+             mock.patch.object(sources, "_git_blob", return_value=self.recipe.read_bytes()):
+            for path, valid in (("lib/librist.rb", True), ("librist.rb", True),
+                                ("l/librist.rb", False), ("lib/other.rb", False)):
+                manifest.write_text(json.dumps({"annotations": {
+                    "org.opencontainers.image.revision": TAP_REVISION,
+                    "org.opencontainers.image.source": prefix + path}}))
+                if valid:
+                    self.assertEqual(sources._bottle_patch_tap(provider, self.out, self.root), TAP_REVISION)
+                else:
+                    with self.assertRaisesRegex(sources.SourceError, "exact recipe location"):
+                        sources._bottle_patch_tap(provider, self.out, self.root)
 
     def test_bottle_registry_errors_hide_token_and_are_bounded(self):
         failure = urllib.error.HTTPError("https://redirect.invalid/?token=secret", 403, "secret", {}, None)
