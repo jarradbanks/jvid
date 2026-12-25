@@ -33,6 +33,7 @@ use eframe::egui_wgpu::wgpu;
 
 pub(crate) mod brand;
 mod menu;
+mod recovery;
 #[cfg(test)]
 mod reel;
 #[cfg(test)]
@@ -167,7 +168,6 @@ fn view_title(id: &str) -> &'static str {
 pub fn run(settings: jvid_core::settings::Settings) -> eframe::Result {
     let profile_root =
         jvid_paths::profile_root().map_err(|error| eframe::Error::AppCreation(Box::new(error)))?;
-    let startup_path = std::env::args_os().nth(1).map(PathBuf::from);
     // Here rather than in App::new, so tests and embedders pick their own language.
     j_ui::i18n::set_language(j_ui::i18n::resolve(&settings.language));
     let options = eframe::NativeOptions {
@@ -186,26 +186,22 @@ pub fn run(settings: jvid_core::settings::Settings) -> eframe::Result {
     };
     let update_install = std::sync::Arc::new(std::sync::Mutex::new(None));
     let pending = update_install.clone();
-    let result = eframe::run_native(
-        "jvid",
-        options,
-        Box::new(move |cc| {
-            #[cfg(all(debug_assertions, feature = "debug-ui"))]
-            j_ui_debug::install_from_env(&cc.egui_ctx, "jvid")?;
-            #[cfg(all(debug_assertions, feature = "hot-reload"))]
-            {
-                let ctx = cc.egui_ctx.clone();
-                subsecond::register_handler(std::sync::Arc::new(move || ctx.request_repaint()));
-            }
-            let mut app = App::new(cc, &settings);
-            app.open_startup(startup_path);
-            app.components.offer();
-            app.updates
-                .init(settings.automatic_update_checks, app.settings_path.clone());
-            app.update_install = pending.clone();
-            Ok(Box::new(app))
-        }),
-    );
+    let result = recovery::run(options, move |cc, startup_path| {
+        #[cfg(all(debug_assertions, feature = "debug-ui"))]
+        j_ui_debug::install_from_env(&cc.egui_ctx, "jvid")?;
+        #[cfg(all(debug_assertions, feature = "hot-reload"))]
+        {
+            let ctx = cc.egui_ctx.clone();
+            subsecond::register_handler(std::sync::Arc::new(move || ctx.request_repaint()));
+        }
+        let mut app = App::new(cc, &settings);
+        app.open_startup(startup_path);
+        app.components.offer();
+        app.updates
+            .init(settings.automatic_update_checks, app.settings_path.clone());
+        app.update_install = pending.clone();
+        Ok(app)
+    });
     if result.is_ok()
         && let Some(prepared) = update_install.lock().expect("update request").take()
         && let Err(e) = prepared.launch()
