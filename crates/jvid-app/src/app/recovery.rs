@@ -133,6 +133,8 @@ pub(super) fn run(
             Box::new(|cc| {
                 let mut app = create(cc, startup)?;
                 app.recovery.attach(cc, minimized);
+                #[cfg(debug_assertions)]
+                test_crash(cc, pending.as_ref().is_some_and(|s| s.restarted.is_some()));
                 app.recovery.session = pending.take();
                 Ok(Box::new(app))
             }),
@@ -227,6 +229,46 @@ impl Drop for Guard {
         {
             session.recover();
         }
+    }
+}
+
+#[cfg(debug_assertions)]
+fn test_crash(cc: &eframe::CreationContext<'_>, restarted: bool) {
+    let Ok(mode) = std::env::var("JVID_TEST_CRASH") else {
+        return;
+    };
+    if restarted && mode != "repeat" {
+        return;
+    }
+    let Some(render) = &cc.wgpu_render_state else {
+        return;
+    };
+    let delay = Duration::from_secs(5);
+    if mode == "device" || mode == "upload" {
+        let device = render.device.clone();
+        let ctx = cc.egui_ctx.clone();
+        if mode == "upload" {
+            device.set_device_lost_callback(|_, _| {});
+        }
+        thread::spawn(move || {
+            thread::sleep(delay);
+            device.destroy();
+            if mode == "device" {
+                let _ = device.poll(wgpu::PollType::wait_indefinitely());
+            }
+            ctx.request_repaint();
+        });
+    } else if mode == "panic" || mode == "repeat" {
+        let start = std::time::Instant::now();
+        cc.egui_ctx.on_begin_pass(
+            "test_crash",
+            Arc::new(move |ui| {
+                let Some(left) = delay.checked_sub(start.elapsed()) else {
+                    panic!("forced window panic");
+                };
+                ui.ctx().request_repaint_after(left);
+            }),
+        );
     }
 }
 
