@@ -44,7 +44,7 @@ fn main() -> eframe::Result {
             .show();
         return Ok(());
     }
-    let _log = jvid_log::init("jvid-app", jvid_log::log_dir());
+    let log = jvid_log::init("jvid-app", jvid_log::log_dir());
     // Missing FFmpeg disables media, not the app; the log says why.
     if let Err(e) = jvid_media::ffmpeg::init() {
         tracing::error!("ffmpeg failed to initialise: {e}");
@@ -54,5 +54,5 @@ fn main() -> eframe::Result {
     {
         tracing::warn!("themes: can't set up {}: {e}", dir.display());
     }
-    desktop::app::run(desktop::settings_file::load())
+    desktop::app::run(desktop::settings_file::load(), move || drop(log))
 }

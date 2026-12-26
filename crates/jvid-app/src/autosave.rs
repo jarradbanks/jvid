@@ -115,6 +115,12 @@ impl Autosave {
         *self.latest.lock().unwrap_or_else(|e| e.into_inner()) = None;
     }
 
+    /// Disarm late panic callbacks and wait out any write already in flight before relaunch.
+    pub fn stop(&mut self) {
+        self.reset_session();
+        drop(self.writing.lock().unwrap_or_else(|e| e.into_inner()));
+    }
+
     /// Writes `history` to `target` now if it has unsaved edits, before autosave stops
     /// watching it.
     pub fn flush(&mut self, history: &History, target: &Path) {

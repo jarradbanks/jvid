@@ -1,6 +1,6 @@
 """Corresponding sources for the exact Homebrew providers retained in a package.
 
-Native host requirements: Python 3, git, and Homebrew (including its portable Ruby).
+Native host requirements: Python 3, git, GNU gzip, and Homebrew (including its portable Ruby).
 ``collect`` invokes ``brew ruby source_macos_formula.rb`` with a JSON request on
 stdin; it never asks Homebrew to look up a formula by name or run install/test.
 The trusted retained recipes are executable Homebrew DSL, not untrusted input.
@@ -48,6 +48,12 @@ SRT_SOURCE_MIRROR = (
     "877d69f8323a3a2964a76a97f3cb51ab43f762f6e8cc8f00f72c4d5e93ffb3045c092ce64a0a5f853522086d1f4f57080fead17113061f22657d653fa27899c5/"
     "srt-1.5.7.tar.gz"
 )
+LIBRIST_RECOVERY = (
+    "librist", "0.2.21", "source", "librist",
+    "https://code.videolan.org/rist/librist/-/archive/v0.2.21/librist-v0.2.21.tar.gz",
+    "d91bb46e22f28bbb4ba92a3c7b75f045ce4da5cebb1a4d16efa8439c09adf790",
+)
+LIBRIST_ORIGINAL_REVISION = "478901f707057ecf90eabdf1e0ea8df53e90947d"
 SNUM_RECOVERY = (
     "tesseract", "5.5.3", "resource", "snum",
     "https://github.com/USCDataScience/counterfeit-electronics-tesseract/raw/"
@@ -190,6 +196,20 @@ def _recover_archive_input(item: dict, dest: Path, provider: dict) -> dict | Non
         return {"retrieved_from": SRT_SOURCE_MIRROR, "recovery": {
             "kind": "exact-hash-source-mirror", "original_revision": SRT_ORIGINAL_REVISION,
             "evidence": "https://github.com/Haivision/srt/issues/3378",
+        }}
+    if key == LIBRIST_RECOVERY:
+        # The v0.2.21 tag moved after the patched bottle was built. Reproduce
+        # GitLab's original tar prefix and GNU gzip stream before accepting it.
+        url = "https://code.videolan.org/rist/librist.git"
+        with tempfile.TemporaryDirectory(dir=dest.parent) as temporary:
+            repo = _git_repository(url, LIBRIST_ORIGINAL_REVISION, Path(temporary))
+            archive = Path(temporary).resolve() / "librist.tar.gz"
+            _run("git", "-C", repo, "-c", "tar.tgz.command=gzip -n -6", "archive", "--format=tgz",
+                 "--prefix=librist-v0.2.21/", "-o", archive, LIBRIST_ORIGINAL_REVISION)
+            _verify_archive(archive, item["sha256"])
+            archive.replace(dest)
+        return {"retrieved_from": url, "recovery": {
+            "kind": "exact-hash-git-archive", "original_revision": LIBRIST_ORIGINAL_REVISION,
         }}
     if key == SNUM_RECOVERY:
         return _installed_resource(item, dest, provider, "share/tessdata/snum.traineddata")
@@ -409,7 +429,8 @@ def _bottle_patch_tap(provider: dict, out: Path, cache: Path) -> str:
         raise SourceError("bottle tap-local inputs lack a verified recipe revision")
     prefix = f"https://github.com/homebrew/homebrew-core/blob/{revision}/"
     name = provider["name"]
-    if url not in (prefix + f"Formula/{name}.rb", prefix + f"Formula/{name[0]}/{name}.rb"):
+    folder = "lib" if name.startswith("lib") else name[0]
+    if url not in (prefix + f"Formula/{name}.rb", prefix + f"Formula/{folder}/{name}.rb"):
         raise SourceError("bottle tap-local inputs lack an exact recipe location")
     repo = _git_repository("https://github.com/homebrew/homebrew-core.git", revision, cache)
     recipe = _git_blob(repo, revision, url.removeprefix(prefix))
