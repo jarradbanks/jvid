@@ -12,7 +12,7 @@ use egui::{
     WidgetType, pos2, vec2,
 };
 use j_ui::theme::{self, icon};
-use j_ui::widgets::{Button, State, fit_text, paint_fit};
+use j_ui::widgets::{Button, State, fit_text, paint_fit, paint_icon};
 use jvid_core::model::ProbeInfo;
 use jvid_core::time::{FLICKS_PER_SECOND, Time};
 
@@ -491,7 +491,10 @@ fn recent(ui: &mut Ui, r: &Row) -> bool {
     );
     r.status == Status::Done
         && ui
-            .put(reveal, Button::icon(icon::FOLDER, tr!("export.reveal")))
+            .put(
+                reveal,
+                crate::editor::ToolButton::icon(icon::FOLDER, tr!("export.reveal")),
+            )
             .clicked()
 }
 
@@ -536,26 +539,20 @@ fn menu_row(
     if let Some(g) = glyph {
         let c = if enabled { color::ink_2() } else { ink };
         let at = pos2(x + size::ICON / 2.0, rect.center().y);
-        text(ui, at, Align2::CENTER_CENTER, g, theme::icon_font(), c);
+        paint_icon(ui.painter(), at, g, c);
         x += size::ICON + space::S8;
     }
-    text(
-        ui,
-        pos2(x, rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        theme::body(),
-        ink,
-    );
-    let at = pos2(rect.right() - space::S8, rect.center().y);
-    text(
-        ui,
-        at,
-        Align2::RIGHT_CENTER,
-        shortcut,
-        theme::small(),
-        color::ink_3(),
-    );
+    let painter = ui.painter();
+    let name = painter.layout_no_wrap(label.into(), theme::body(), ink);
+    let pos = crate::editor::label_pos(ui, &name, x, rect.center().y);
+    if !label.is_empty() && !shortcut.is_empty() {
+        let hint = painter.layout_no_wrap(shortcut.into(), theme::small(), color::ink_3());
+        let x = rect.right() - space::S8 - hint.size().x;
+        // The shortcut has a smaller font but shares the command's baseline.
+        let y = pos.y + name.rows[0].glyphs[0].pos.y - hint.rows[0].glyphs[0].pos.y;
+        painter.galley(pos2(x, y), hint, color::ink_3());
+    }
+    painter.galley(pos, name, ink);
     response.clicked()
 }
 
@@ -723,11 +720,17 @@ fn head_button<'a>(
     destructive: bool,
     labels: bool,
 ) -> Button<'a> {
-    match (labels, destructive) {
+    let button = match (labels, destructive) {
         (true, true) => Button::destructive(label),
         (true, false) => Button::ghost(label),
         (false, true) => Button::icon(glyph, label).ink(color::red()),
         (false, false) => Button::icon(glyph, label),
+    };
+    // Keep the hit area inside the 32pt header, even with Soft's 36pt buttons.
+    if size::control() > size::HEADER {
+        button.small().height(size::HEADER).width(size::control())
+    } else {
+        button
     }
 }
 

@@ -1597,17 +1597,20 @@ impl App {
         ui.menu_button(tr!("menu.tutorials"), |ui| {
             for lesson in LESSONS {
                 let done = self.tutorials_done.iter().any(|d| d == lesson.id);
-                let check = if done {
-                    color::ink_2()
-                } else {
-                    egui::Color32::TRANSPARENT
-                };
-                let mark = egui::RichText::new(theme::icon::CHECK)
-                    .font(theme::icon_font())
-                    .color(check);
+                let side = j_ui::tokens::size::icon();
+                let mark = egui::Atom::custom(ui.id(), egui::Vec2::splat(side));
                 let row = egui::Button::new((mark, (lesson.title)()))
-                    .shortcut_text(tr!("tutorial.minutes", count = lesson.minutes));
-                if ui.add(row).clicked() {
+                    .shortcut_text(tr!("tutorial.minutes", count = lesson.minutes))
+                    .atom_ui(ui);
+                if done && let Some(slot) = row.rect(ui.id()) {
+                    j_ui::widgets::paint_icon(
+                        ui.painter(),
+                        slot.center(),
+                        theme::icon::CHECK,
+                        color::ink_2(),
+                    );
+                }
+                if row.clicked() {
                     self.start_lesson(lesson);
                 }
             }

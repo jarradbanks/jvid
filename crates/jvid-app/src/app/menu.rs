@@ -1,6 +1,6 @@
 use egui::emath::GuiRounding as _;
 use egui::{Popup, Rect, Response, Style, Ui, vec2};
-use j_ui::theme::{self, icon};
+use j_ui::theme::icon;
 use j_ui::tokens::{color, space};
 
 /// Keeps command rows compact while using the Soft palette and 14pt text.
@@ -14,11 +14,13 @@ pub(super) fn popup(trigger: &Response, bar_bottom: f32) -> Popup<'_> {
 }
 
 pub(super) fn submenu(ui: &mut Ui, label: &str, content: impl FnOnce(&mut Ui)) {
-    let arrow = egui::RichText::new(icon::CHEVRON_RIGHT)
-        .font(theme::icon_font())
-        .color(color::ink_2());
+    let side = j_ui::tokens::size::icon();
+    let arrow = egui::Atom::custom(ui.id(), egui::Vec2::splat(side));
     let button = egui::Button::new(label).right_text(arrow);
     let (response, _) = egui::containers::menu::SubMenuButton::from_button(button).ui(ui, content);
+    let inset = ui.spacing().button_padding.x + side / 2.0;
+    let center = response.rect.right_center() - vec2(inset, 0.0);
+    j_ui::widgets::paint_icon(ui.painter(), center, icon::CHEVRON_RIGHT, color::ink_2());
     response.widget_info(|| {
         egui::WidgetInfo::labeled(egui::WidgetType::Button, response.enabled(), label)
     });

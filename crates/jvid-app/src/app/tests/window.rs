@@ -572,3 +572,61 @@ fn soft_migration_captures() {
         .unwrap();
     j_ui::i18n::set_language("en");
 }
+
+#[test]
+fn label_baselines_and_icon_centres() {
+    if !gpu() {
+        return;
+    }
+    for (size, scale) in configs() {
+        let mut h = harness(size, scale);
+        let baseline = |label: &str| {
+            let text = painted_label(&h, label, h.ctx.content_rect());
+            let row = &text.galley.rows[0];
+            // The painter snaps the origin separately from the glyphs.
+            let origin = (text.pos.y * scale).round();
+            origin + ((row.pos.y + row.glyphs[0].pos.y) * scale).round()
+        };
+        for (first, second) in [
+            ("All Media", "Bins"),
+            ("Bins", "Filters"),
+            ("Import", "Add Solid"),
+            ("Source", "Program"),
+        ] {
+            assert_eq!(
+                baseline(first),
+                baseline(second),
+                "{first} / {second} at {size:?} {scale}x"
+            );
+        }
+        let app = h.state_mut();
+        let clip = crate::playback::tests::add_solid(&mut app.history, [1.0; 4], Time(0));
+        app.timeline
+            .select_clip(app.history.project().sequence(), clip);
+        h.run();
+        let slider = h
+            .get_by_role_and_label(egui::accesskit::Role::Slider, "Rotation")
+            .rect();
+        let key = h.get_by_label("Animate Rotation").rect();
+        let offset = (slider.center().y - key.center().y) * scale;
+        assert!(
+            offset.abs() <= 1.0,
+            "Rotation at {size:?} {scale}x: {offset}px"
+        );
+
+        h.state_mut().preferences.open(Vec::new(), None);
+        h.run();
+        for (label, glyph) in [("General", icon::SLIDERS), ("Audio", icon::MIC)] {
+            let rect = h
+                .get_by_role_and_label(egui::accesskit::Role::Button, label)
+                .rect();
+            let text = painted_label(&h, glyph, rect);
+            let ink = (text.pos.y * scale).round() + text.galley.mesh_bounds.center().y * scale;
+            let offset = ink - rect.center().y * scale;
+            assert!(
+                offset.abs() <= 1.0,
+                "{label} at {size:?} {scale}x: {offset}px"
+            );
+        }
+    }
+}

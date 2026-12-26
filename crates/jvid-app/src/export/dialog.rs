@@ -3,7 +3,7 @@
 use std::collections::HashSet;
 use std::path::PathBuf;
 
-use egui::{Align, FontId, Layout, Margin, Rect, RichText, Ui, vec2};
+use egui::{Align, Layout, Margin, Rect, RichText, Ui, vec2};
 use j_ui::theme::{self, icon};
 use j_ui::tokens::{color, radius, size, space};
 use j_ui::widgets::{Button, Checkbox, DragField, Dropdown, Segmented, State, TextInput};
@@ -661,7 +661,21 @@ fn section(ui: &mut Ui, title: &str, first: bool) {
     });
 }
 
-/// A row: the label in a 96px column, then the controls, all top-aligned on 24px.
+/// Keep the full accessible label even when the painted value is truncated.
+fn row_label(ui: &mut Ui, text: &str) {
+    let ink = color::ink_2();
+    let label = egui::Label::new(RichText::new(text).color(ink))
+        .truncate()
+        .selectable(false);
+    let (pos, galley, response) = label.layout_in_ui(ui);
+    response
+        .widget_info(|| egui::WidgetInfo::labeled(egui::WidgetType::Label, ui.is_enabled(), text));
+    let at = crate::editor::label_pos(ui, &galley, pos.x, response.rect.center().y);
+    ui.painter().galley(at, galley, ink);
+    response.on_hover_text(text);
+}
+
+/// A row: the label in a 96px column, then the controls, aligned on the first control.
 fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     ui.horizontal_top(|ui| {
         ui.allocate_ui_with_layout(
@@ -669,8 +683,7 @@ fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
             Layout::left_to_right(Align::Center),
             |ui| {
                 ui.set_width(LABEL);
-                let l = egui::Label::new(RichText::new(label).color(color::ink_2())).truncate();
-                ui.add(l).on_hover_text(label);
+                row_label(ui, label);
             },
         );
         add(ui)
@@ -678,16 +691,13 @@ fn row<R>(ui: &mut Ui, label: &str, add: impl FnOnce(&mut Ui) -> R) -> R {
     .inner
 }
 
-/// A read-only value, centred on the row's 24px.
+/// A read-only value, centred on the row.
 fn readout(ui: &mut Ui, text: &str) {
     let w = ui.available_width();
     ui.allocate_ui_with_layout(
         vec2(w, size::CONTROL),
         Layout::left_to_right(Align::Center),
-        |ui| {
-            ui.add(egui::Label::new(RichText::new(text).color(color::ink_2())).truncate())
-                .on_hover_text(text)
-        },
+        |ui| row_label(ui, text),
     );
 }
 
@@ -703,9 +713,15 @@ fn note(ui: &mut Ui, kind: Note, text: &str) -> egui::Response {
         let ink = match kind {
             Note::Help => color::ink_3(),
             Note::Warn => {
-                let glyph = RichText::new(icon::CIRCLE_ALERT)
-                    .font(FontId::new(14.0, theme::icon_font().family));
-                ui.label(glyph.color(color::amber()));
+                let height = ui.text_style_height(&egui::TextStyle::Body);
+                let (slot, _) = ui.allocate_exact_size(vec2(14.0, height), egui::Sense::hover());
+                crate::editor::paint_sized_icon(
+                    ui.painter(),
+                    slot.center(),
+                    icon::CIRCLE_ALERT,
+                    14.0,
+                    color::amber(),
+                );
                 color::amber()
             }
         };

@@ -3473,10 +3473,13 @@ impl App {
                         .show(ui, |ui| {
                             ui.set_max_width(360.0);
                             ui.horizontal(|ui| {
-                                ui.label(
-                                    egui::RichText::new(icon::CIRCLE_ALERT)
-                                        .font(theme::icon_font())
-                                        .color(color::red()),
+                                let size = egui::Vec2::splat(j_ui::tokens::size::icon());
+                                let (slot, _) = ui.allocate_exact_size(size, egui::Sense::hover());
+                                j_ui::widgets::paint_icon(
+                                    ui.painter(),
+                                    slot.center(),
+                                    icon::CIRCLE_ALERT,
+                                    color::red(),
                                 );
                                 ui.add(egui::Label::new(msg.as_str()).wrap());
                                 if ui.add(Button::icon(icon::X, tr!("app.dismiss"))).clicked() {

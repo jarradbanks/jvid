@@ -1906,7 +1906,7 @@ fn record_button(
     b.clicked()
 }
 
-/// Keep Inter's descending slash and the tabular digits optically centred together.
+/// Use the same capital height as the transport controls.
 fn timecode_label(ui: &mut Ui, rect: Rect, text: &str, font: egui::FontId) {
     ui.put(rect, |ui: &mut Ui| {
         let (pos, galley, response) = egui::Label::new(egui::RichText::new(text).font(font))
@@ -1917,11 +1917,11 @@ fn timecode_label(ui: &mut Ui, rect: Rect, text: &str, font: egui::FontId) {
             egui::WidgetInfo::labeled(egui::WidgetType::Label, ui.is_enabled(), galley.text())
         });
         // Adjust only the ink: accessibility and hover bounds stay within the row.
-        ui.painter().galley(
-            pos - vec2(0.0, 1.0 / ui.pixels_per_point()),
-            galley,
-            color::ink(),
-        );
+        let mut at = crate::editor::label_pos(ui, &galley, pos.x, rect.center().y);
+        // Snap toward the top to leave room for the descending slash.
+        let scale = ui.pixels_per_point();
+        at.y = (at.y * scale).floor() / scale;
+        ui.painter().galley(at, galley, color::ink());
         response
     })
     .on_hover_text(text);

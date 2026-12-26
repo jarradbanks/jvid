@@ -10,6 +10,7 @@ use j_ui::tokens::size::CONTROL;
 use j_ui::widgets::{
     Button, Checkbox, ColorField, ColorWheel, CurveEditor, CurveNeutral, DragField, Dropdown,
     Keyed, MenuRow, SectionHeader, Segmented, Slider, State, TextInput, fit_text, paint_fit,
+    paint_icon,
 };
 use jvid_core::curve::Kind as CurveKind;
 use jvid_core::history::{Command, GestureKey};
@@ -3068,8 +3069,13 @@ fn prop_rows_link<R>(
         }
     });
     let w = rect.right() - TOOLS - space::S4 - row.cursor().left();
+    let values = if lines > 1 {
+        top.with_main_wrap(true)
+    } else {
+        layout
+    };
     let inner = row
-        .allocate_ui_with_layout(vec2(w, h), top.with_main_wrap(lines > 1), |ui| {
+        .allocate_ui_with_layout(vec2(w, h), values, |ui| {
             ui.set_max_width(w);
             vals(ui)
         })
@@ -3426,8 +3432,7 @@ fn font_button(ui: &mut Ui, shown: &str, missing: bool, open: bool) -> egui::Res
     let (mut x, y) = (rect.left() + space::S8, rect.center().y);
     if missing {
         let c = pos2(x + size::ICON / 2.0, y);
-        let a = egui::Align2::CENTER_CENTER;
-        p.text(c, a, icon::CIRCLE_ALERT, theme::icon_font(), color::amber());
+        paint_icon(p, c, icon::CIRCLE_ALERT, color::amber());
         x += size::ICON + space::S4;
     }
     let chevron = rect.right() - space::S4 - size::ICON / 2.0;
@@ -3438,15 +3443,9 @@ fn font_button(ui: &mut Ui, shown: &str, missing: bool, open: bool) -> egui::Res
         color::ink(),
         chevron - size::ICON / 2.0 - x,
     );
-    p.galley(pos2(x, y - g.size().y / 2.0), g, color::ink());
-    let a = egui::Align2::CENTER_CENTER;
-    p.text(
-        pos2(chevron, y),
-        a,
-        icon::CHEVRON_DOWN,
-        theme::icon_font(),
-        color::ink_2(),
-    );
+    let pos = crate::editor::label_pos(ui, &g, x, y);
+    p.galley(pos, g, color::ink());
+    paint_icon(p, pos2(chevron, y), icon::CHEVRON_DOWN, color::ink_2());
     r
 }
 
@@ -3669,7 +3668,7 @@ fn text_section(
         let x = left + head.size().x + space::S8;
         let w = room + left - x;
         let g = fit_text(ui, summary, theme::body(), color::ink_3(), w);
-        let pos = pos2(x, rect.center().y - g.size().y / 2.0);
+        let pos = crate::editor::label_pos(ui, &g, x, rect.center().y);
         paint_fit(ui, pos, g, color::ink_3());
     }
     (open, head_tools(ui, rect, title, changed, key))

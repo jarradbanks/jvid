@@ -461,17 +461,11 @@ impl MediaBin {
         } else {
             color::ink_2()
         };
-        let font = if self.list {
-            theme::icon_font()
+        if self.list {
+            j_ui::widgets::paint_icon(&p, art.center(), glyph, glyph_ink);
         } else {
-            egui::FontId::new(28.0, theme::icon_font().family)
-        };
-        let galley = p.layout_no_wrap(glyph.into(), font, glyph_ink);
-        p.galley(
-            art.center() - galley.mesh_bounds.center().to_vec2(),
-            galley,
-            glyph_ink,
-        );
+            crate::editor::paint_sized_icon(&p, art.center(), glyph, 28.0, glyph_ink);
+        }
         let label = match id {
             Some(id) => library.bins()[&id].as_str(),
             None => tr!("action.media_new_bin"),
