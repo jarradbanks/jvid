@@ -94,6 +94,24 @@ fn welcome_harness(size: [f32; 2], ppp: f32) -> Harness<'static, App> {
     h
 }
 
+fn painted_label<'a>(
+    h: &'a Harness<'_, impl Sized>,
+    label: &str,
+    bounds: Rect,
+) -> &'a egui::epaint::TextShape {
+    h.output()
+        .shapes
+        .iter()
+        .find_map(|shape| {
+            let egui::Shape::Text(text) = &shape.shape else {
+                return None;
+            };
+            (text.galley.text() == label && bounds.contains_rect(text.visual_bounding_rect()))
+                .then_some(text)
+        })
+        .unwrap_or_else(|| panic!("missing {label} in {bounds:?}"))
+}
+
 /// A rendered frame plus the panels' rects, in physical pixels.
 struct Shot {
     pixels: Vec<Color32>,

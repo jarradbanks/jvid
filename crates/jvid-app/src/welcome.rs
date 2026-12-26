@@ -285,13 +285,8 @@ impl Welcome {
             },
         );
         let p = ui.painter();
-        p.text(
-            zone.center() - vec2(0.0, 12.0),
-            Align2::CENTER_CENTER,
-            icon::PLUS,
-            theme::icon_font(),
-            color::ink_2(),
-        );
+        let plus = zone.center() - vec2(0.0, 12.0);
+        j_ui::widgets::paint_icon(p, plus, icon::PLUS, color::ink_2());
         p.text(
             zone.center() + vec2(0.0, 12.0),
             Align2::CENTER_CENTER,

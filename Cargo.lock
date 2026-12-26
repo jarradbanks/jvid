@@ -2594,7 +2594,7 @@ checksum = "8f42a60cbdf9a97f5d2305f08a87dc4e09308d1276d28c869c684d7777685682"
 [[package]]
 name = "j-ui"
 version = "0.4.0"
-source = "git+https://github.com/jarradbanks/j-ui?rev=0989e9b67a38a611f584a4ad3edc7de7591f1248#0989e9b67a38a611f584a4ad3edc7de7591f1248"
+source = "git+https://github.com/jarradbanks/j-ui?rev=f32e30c48d0cf52d7dba21831d3a93c442ba12fd#f32e30c48d0cf52d7dba21831d3a93c442ba12fd"
 dependencies = [
  "egui",
  "j-update",
@@ -2620,7 +2620,7 @@ dependencies = [
 [[package]]
 name = "j-update"
 version = "0.4.0"
-source = "git+https://github.com/jarradbanks/j-ui?rev=0989e9b67a38a611f584a4ad3edc7de7591f1248#0989e9b67a38a611f584a4ad3edc7de7591f1248"
+source = "git+https://github.com/jarradbanks/j-ui?rev=f32e30c48d0cf52d7dba21831d3a93c442ba12fd#f32e30c48d0cf52d7dba21831d3a93c442ba12fd"
 dependencies = [
  "ed25519-dalek",
  "getrandom 0.3.4",

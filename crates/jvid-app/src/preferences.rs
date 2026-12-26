@@ -4,12 +4,12 @@
 
 use std::path::{Path, PathBuf};
 
-use egui::{Align2, CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetType};
+use egui::{CornerRadius, Rect, Sense, Stroke, StrokeKind, Ui, WidgetInfo, WidgetType};
 use j_ui::i18n::{self, LANGUAGES, SYSTEM};
 use j_ui::theme::{self, hairline, icon};
 use j_ui::themes::{self, Choice, Palette};
 use j_ui::tokens::{color, radius, size, space};
-use j_ui::widgets::{Button, Checkbox, Dropdown, fit_text, hover_full};
+use j_ui::widgets::{Button, Checkbox, Dropdown, fit_text, hover_full, paint_icon};
 
 use crate::i18n::tr;
 
@@ -339,13 +339,8 @@ fn nav_row(ui: &mut Ui, glyph: &str, label: &str, on: bool) -> egui::Response {
         (false, false) => (color::ink_2(), color::ink_3()),
     };
     let x = rect.left() + space::S8;
-    ui.painter().text(
-        egui::pos2(x + size::ICON / 2.0, rect.center().y),
-        Align2::CENTER_CENTER,
-        glyph,
-        theme::icon_font(),
-        glyph_ink,
-    );
+    let center = egui::pos2(x + size::ICON / 2.0, rect.center().y);
+    paint_icon(ui.painter(), center, glyph, glyph_ink);
     let left = x + size::ICON + space::S8;
     let galley = fit_text(
         ui,
@@ -384,11 +379,10 @@ fn theme_card(ui: &mut Ui, t: &Choice, on: bool, width: f32) -> egui::Response {
                 hairline(ui.ctx(), color::red()),
                 StrokeKind::Inside,
             );
-            ui.painter().text(
+            paint_icon(
+                ui.painter(),
                 mini.center(),
-                Align2::CENTER_CENTER,
                 icon::CIRCLE_ALERT,
-                theme::icon_font(),
                 color::red(),
             );
         }

@@ -444,11 +444,10 @@ pub fn paint_thumb(ui: &egui::Ui, rect: egui::Rect, row: &Row) {
             .paint_at(ui, rect);
     }
     if row.error.is_some() {
-        ui.painter().text(
+        j_ui::widgets::paint_icon(
+            ui.painter(),
             rect.center(),
-            egui::Align2::CENTER_CENTER,
             j_ui::theme::icon::CIRCLE_ALERT,
-            j_ui::theme::icon_font(),
             color::red(),
         );
     }

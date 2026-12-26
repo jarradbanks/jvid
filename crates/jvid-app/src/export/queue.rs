@@ -8,11 +8,11 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use crate::editor::panel::Panel;
 use crate::editor::tokens::{color, radius, size, space};
 use egui::{
-    Align, Align2, Color32, CornerRadius, Layout, Rect, RichText, Sense, Ui, UiBuilder, WidgetInfo,
+    Align, Color32, CornerRadius, Layout, Rect, RichText, Sense, Ui, UiBuilder, WidgetInfo,
     WidgetType, pos2, vec2,
 };
 use j_ui::theme::{self, icon};
-use j_ui::widgets::{Button, State, fit_text, paint_fit};
+use j_ui::widgets::{Button, State, fit_text, paint_fit, paint_icon};
 use jvid_core::model::ProbeInfo;
 use jvid_core::time::{FLICKS_PER_SECOND, Time};
 
@@ -465,14 +465,8 @@ fn recent(ui: &mut Ui, r: &Row) -> bool {
         ui.allocate_exact_size(vec2(ui.available_width(), size::CONTROL), Sense::hover());
     tip(response, r);
     let (glyph, ink, _) = look(&r.status);
-    text(
-        ui,
-        pos2(rect.left() + space::S8 + size::ICON / 2.0, rect.center().y),
-        Align2::CENTER_CENTER,
-        glyph,
-        theme::icon_font(),
-        ink,
-    );
+    let center = pos2(rect.left() + space::S8 + size::ICON / 2.0, rect.center().y);
+    paint_icon(ui.painter(), center, glyph, ink);
     let left = rect.left() + space::S8 + size::ICON + space::S8;
     let reveal = Rect::from_center_size(
         pos2(
@@ -484,14 +478,14 @@ fn recent(ui: &mut Ui, r: &Row) -> bool {
     let name = file_name(&r.path);
     let width = reveal.left() - space::S4 - left;
     let galley = fit_text(ui, &name, theme::body(), color::ink_2(), width);
-    ui.painter().galley(
-        pos2(left, rect.center().y - galley.size().y / 2.0),
-        galley,
-        color::ink_2(),
-    );
+    let pos = crate::editor::label_pos(ui, &galley, left, rect.center().y);
+    ui.painter().galley(pos, galley, color::ink_2());
     r.status == Status::Done
         && ui
-            .put(reveal, Button::icon(icon::FOLDER, tr!("export.reveal")))
+            .put(
+                reveal,
+                crate::editor::ToolButton::icon(icon::FOLDER, tr!("export.reveal")),
+            )
             .clicked()
 }
 
@@ -536,26 +530,20 @@ fn menu_row(
     if let Some(g) = glyph {
         let c = if enabled { color::ink_2() } else { ink };
         let at = pos2(x + size::ICON / 2.0, rect.center().y);
-        text(ui, at, Align2::CENTER_CENTER, g, theme::icon_font(), c);
+        paint_icon(ui.painter(), at, g, c);
         x += size::ICON + space::S8;
     }
-    text(
-        ui,
-        pos2(x, rect.center().y),
-        Align2::LEFT_CENTER,
-        label,
-        theme::body(),
-        ink,
-    );
-    let at = pos2(rect.right() - space::S8, rect.center().y);
-    text(
-        ui,
-        at,
-        Align2::RIGHT_CENTER,
-        shortcut,
-        theme::small(),
-        color::ink_3(),
-    );
+    let painter = ui.painter();
+    let name = painter.layout_no_wrap(label.into(), theme::body(), ink);
+    let pos = crate::editor::label_pos(ui, &name, x, rect.center().y);
+    if !label.is_empty() && !shortcut.is_empty() {
+        let hint = painter.layout_no_wrap(shortcut.into(), theme::small(), color::ink_3());
+        let x = rect.right() - space::S8 - hint.size().x;
+        // The shortcut has a smaller font but shares the command's baseline.
+        let y = pos.y + name.rows[0].glyphs[0].pos.y - hint.rows[0].glyphs[0].pos.y;
+        painter.galley(pos2(x, y), hint, color::ink_3());
+    }
+    painter.galley(pos, name, ink);
     response.clicked()
 }
 
@@ -723,11 +711,17 @@ fn head_button<'a>(
     destructive: bool,
     labels: bool,
 ) -> Button<'a> {
-    match (labels, destructive) {
+    let button = match (labels, destructive) {
         (true, true) => Button::destructive(label),
         (true, false) => Button::ghost(label),
         (false, true) => Button::icon(glyph, label).ink(color::red()),
         (false, false) => Button::icon(glyph, label),
+    };
+    // Soft's regular buttons are taller than the 32pt header.
+    if size::control() > size::HEADER {
+        button.small().width(size::control())
+    } else {
+        button
     }
 }
 
@@ -896,12 +890,12 @@ fn chip(ui: &mut Ui, cell: Rect, s: &Status) {
         CornerRadius::same(radius::SMALL),
         ink.gamma_multiply(tint),
     );
-    let icon_font = egui::FontId::new(12.0, theme::icon_font().family);
     let at = pos2(rect.left() + space::S4 + 6.0, rect.center().y);
-    text(ui, at, Align2::CENTER_CENTER, glyph, icon_font, ink);
+    crate::editor::paint_sized_icon(ui.painter(), at, glyph, 12.0, ink);
     let at = pos2(rect.left() + space::S4 + 12.0 + space::S4, rect.center().y);
     let galley = fit_text(ui, label, font, ink, (rect.right() - at.x - 6.0).max(0.0));
-    paint_fit(ui, pos2(at.x, at.y - galley.size().y / 2.0), galley, ink);
+    let pos = crate::editor::label_pos(ui, &galley, at.x, at.y);
+    paint_fit(ui, pos, galley, ink);
     ui.interact(
         rect,
         ui.id().with(("chip", cell.min.y as i32)),
@@ -945,10 +939,6 @@ fn cell(ui: &mut Ui, rect: Rect, s: &str, ink: Color32) {
                 .on_hover_text(s)
         },
     );
-}
-
-fn text(ui: &Ui, at: egui::Pos2, align: Align2, s: &str, font: egui::FontId, ink: Color32) {
-    ui.painter().text(at, align, s, font, ink);
 }
 
 /// "42% · 1:12 Left", or "Estimating…" before there's enough to go on.
@@ -1170,6 +1160,52 @@ mod tests {
                         h.query_all_by_label(&label).count() >= 2,
                         "full phase tooltip missing at {width}/{scale}: {label}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn render_queue_header_centres_buttons_in_both_styles() {
+        use egui_kittest::kittest::Queryable;
+        for (docked, narrow, height) in [
+            (false, 300.0, j_ui::tokens::size::SMALL_CONTROL),
+            (true, 180.0, size::CONTROL),
+        ] {
+            for scale in [1.0, 1.5] {
+                let mut fresh = true;
+                let mut queue = Queue::default();
+                let mut h = Harness::builder()
+                    .with_pixels_per_point(scale)
+                    .build_ui_state(
+                        |ui, center| {
+                            if crate::test_util::install_theme(ui, &mut fresh) {
+                                return;
+                            }
+                            *center = ui.available_rect_before_wrap().top() + size::HEADER / 2.0;
+                            if docked {
+                                crate::editor::dock(ui, |ui| queue.panel_docked(ui, true, true));
+                            } else {
+                                queue.panel(ui, true);
+                            }
+                        },
+                        0.0,
+                    );
+                for width in [narrow, 240.0, 480.0] {
+                    h.set_size(vec2(width, 280.0));
+                    h.run_steps(3);
+                    for action in [tr!("export.cancel_all"), tr!("export.clear_finished")] {
+                        let rect = h.get_by_label(action).rect();
+                        assert_eq!(rect.height(), height);
+                        assert_eq!(rect.center().y, *h.state());
+                        if docked && width == narrow {
+                            assert_eq!(rect.width(), size::CONTROL);
+                        }
+                    }
+                    if !docked {
+                        let close = h.get_by_label(tr!("export.close_queue")).rect();
+                        assert_eq!(close.center().y, *h.state());
+                    }
                 }
             }
         }

@@ -116,3 +116,28 @@ fn with_style<R>(
         output
     })
 }
+
+/// Align single-line labels with j-ui, independent of accents and descenders.
+pub(crate) fn label_pos(ui: &Ui, galley: &egui::Galley, x: f32, center_y: f32) -> egui::Pos2 {
+    let offset = match galley.job.sections.first() {
+        Some(section) if galley.rows.len() == 1 => {
+            let job = egui::text::LayoutJob::simple_format('H'.into(), section.format.clone());
+            ui.painter().layout_job(job).mesh_bounds.center().y
+        }
+        _ => galley.size().y / 2.0,
+    };
+    egui::pos2(x, center_y - offset)
+}
+
+/// Custom point sizes outside the compact and Soft icon styles.
+pub(crate) fn paint_sized_icon(
+    painter: &egui::Painter,
+    center: egui::Pos2,
+    glyph: &str,
+    size: f32,
+    ink: egui::Color32,
+) {
+    let font = egui::FontId::new(size, theme::icon_font().family);
+    let galley = painter.layout_no_wrap(glyph.into(), font, ink);
+    painter.galley(center - galley.mesh_bounds.center().to_vec2(), galley, ink);
+}

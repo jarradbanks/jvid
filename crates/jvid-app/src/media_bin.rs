@@ -1125,23 +1125,11 @@ impl Thumbs {
         let p = ui.painter();
         p.rect_filled(rect, CornerRadius::same(radius::CONTROL), color::raised());
         if offline {
-            p.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                icon::CIRCLE_ALERT,
-                theme::icon_font(),
-                color::red(),
-            );
+            j_ui::widgets::paint_icon(p, rect.center(), icon::CIRCLE_ALERT, color::red());
             return;
         }
         if is_audio(asset) {
-            p.text(
-                rect.center(),
-                Align2::CENTER_CENTER,
-                icon::AUDIO,
-                theme::icon_font(),
-                color::ink_3(),
-            );
+            j_ui::widgets::paint_icon(p, rect.center(), icon::AUDIO, color::ink_3());
             return;
         }
         if let Some(t) = &asset.text {

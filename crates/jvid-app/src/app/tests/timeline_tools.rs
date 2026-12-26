@@ -355,17 +355,20 @@ fn track_and_program_menus_center_buttons_and_highlight_the_hovered_row() {
             assert_eq!(rect.x_range(), first.x_range(), "{ctx} {label}");
             assert_eq!(rect.height(), j_ui::tokens::size::CONTROL, "{ctx} {label}");
             assert!(h.ctx.content_rect().contains_rect(rect), "{ctx} {label}");
-            let ink = h.output().shapes.iter().find_map(|shape| {
-                let egui::Shape::Text(text) = &shape.shape else {
-                    return None;
-                };
-                (text.galley.job.text == *label)
-                    .then(|| text.pos + text.galley.mesh_bounds.center().to_vec2())
-            });
-            let offset = ink.expect(label) - rect.center();
+            let text = painted_label(h, label, rect);
+            // Descenders may extend below the button's centre line.
+            let font = text.galley.job.sections[0].format.font_id.clone();
+            let cap = h
+                .ctx
+                .debug_painter()
+                .layout_no_wrap('H'.into(), font, color::ink());
+            let scale = h.ctx.pixels_per_point();
+            let x = text.pos.x + text.galley.mesh_bounds.center().x - rect.center().x;
+            let y = (text.pos.y * scale).round()
+                + (cap.mesh_bounds.center().y - rect.center().y) * scale;
             assert!(
-                offset.x.abs() <= 1.5 && offset.y.abs() <= 1.5,
-                "{ctx} {label} {offset:?}"
+                x.abs() <= 1.5 && y.abs() <= 1.0,
+                "{ctx} {label} {x}pt {y}px"
             );
         }
         let at = |rect: Rect| Pos2::new(rect.left() + space::S8, rect.center().y);

@@ -358,10 +358,13 @@ impl MediaBin {
                     bin: None,
                 }));
             }
-            ui.label(
-                egui::RichText::new(icon::CHEVRON_RIGHT)
-                    .font(theme::icon_font())
-                    .color(color::ink_3()),
+            let size = egui::Vec2::splat(j_ui::tokens::size::icon());
+            let (slot, _) = ui.allocate_exact_size(size, Sense::hover());
+            j_ui::widgets::paint_icon(
+                ui.painter(),
+                slot.center(),
+                icon::CHEVRON_RIGHT,
+                color::ink_3(),
             );
             let name = &library.bins()[&id];
             let galley = fit_text(
@@ -372,7 +375,8 @@ impl MediaBin {
                 ui.available_width(),
             );
             let (rect, _) = ui.allocate_exact_size(galley.size(), Sense::hover());
-            ui.painter().galley(rect.min, galley, color::ink());
+            let pos = crate::editor::label_pos(ui, &galley, rect.left(), rect.center().y);
+            ui.painter().galley(pos, galley, color::ink());
         });
     }
 
@@ -461,17 +465,11 @@ impl MediaBin {
         } else {
             color::ink_2()
         };
-        let font = if self.list {
-            theme::icon_font()
+        if self.list {
+            j_ui::widgets::paint_icon(&p, art.center(), glyph, glyph_ink);
         } else {
-            egui::FontId::new(28.0, theme::icon_font().family)
-        };
-        let galley = p.layout_no_wrap(glyph.into(), font, glyph_ink);
-        p.galley(
-            art.center() - galley.mesh_bounds.center().to_vec2(),
-            galley,
-            glyph_ink,
-        );
+            crate::editor::paint_sized_icon(&p, art.center(), glyph, 28.0, glyph_ink);
+        }
         let label = match id {
             Some(id) => library.bins()[&id].as_str(),
             None => tr!("action.media_new_bin"),
@@ -664,7 +662,7 @@ impl MediaBin {
             out.command = self.library_action("media_favorite", project);
             ui.close();
         }
-        ui.menu_button(tr!("bin.move_to_bin"), |ui| {
+        crate::app::menu::submenu(ui, tr!("bin.move_to_bin"), |ui| {
             if ui.button(tr!("bin.unfiled")).clicked() {
                 out.command = Some(Command::EditMediaLibrary(LibraryEdit::MoveAssets {
                     ids: ids.clone(),
