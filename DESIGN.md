@@ -6,7 +6,7 @@ shared visual rules are maintained in Home, and widgets/tokens in j-ui.
 
 ## Current implementation
 
-jvid pins j-ui and j-update to `0989e9b67a38a611f584a4ad3edc7de7591f1248`,
+jvid pins j-ui and j-update to `f32e30c48d0cf52d7dba21831d3a93c442ba12fd`,
 the suite's Soft revision. Inter and tabular figures remain throughout. The
 action bar, Welcome, dialogs, Media actions and filters, Inspector and timeline
 tool rail use Soft controls (14pt text and 36pt controls, with 32pt window

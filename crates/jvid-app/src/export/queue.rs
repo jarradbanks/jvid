@@ -717,8 +717,12 @@ fn head_button<'a>(
         (false, true) => Button::icon(glyph, label).ink(color::red()),
         (false, false) => Button::icon(glyph, label),
     };
-    // Leave 2pt above and below the button in the 32pt header.
-    button.small().width(size::control())
+    // Soft's regular buttons are taller than the 32pt header.
+    if size::control() > size::HEADER {
+        button.small().width(size::control())
+    } else {
+        button
+    }
 }
 
 /// The cells of a row of `width`, left to right: file, preset, duration, size, progress, chip,
@@ -1141,12 +1145,6 @@ mod tests {
                             }
                         });
                     h.run_steps(3);
-                    let close = h.get_by_label(tr!("export.close_queue")).rect();
-                    for action in [tr!("export.cancel_all"), tr!("export.clear_finished")] {
-                        let rect = h.get_by_label(action).rect();
-                        assert_eq!(rect.height(), j_ui::tokens::size::SMALL_CONTROL);
-                        assert_eq!(rect.center().y, close.center().y);
-                    }
                     for action in [tr!("prompt.cancel"), tr!("export.reveal")] {
                         let rect = h.get_by_label(action).rect();
                         assert!(
@@ -1162,6 +1160,52 @@ mod tests {
                         h.query_all_by_label(&label).count() >= 2,
                         "full phase tooltip missing at {width}/{scale}: {label}"
                     );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn render_queue_header_centres_buttons_in_both_styles() {
+        use egui_kittest::kittest::Queryable;
+        for (docked, narrow, height) in [
+            (false, 300.0, j_ui::tokens::size::SMALL_CONTROL),
+            (true, 180.0, size::CONTROL),
+        ] {
+            for scale in [1.0, 1.5] {
+                let mut fresh = true;
+                let mut queue = Queue::default();
+                let mut h = Harness::builder()
+                    .with_pixels_per_point(scale)
+                    .build_ui_state(
+                        |ui, center| {
+                            if crate::test_util::install_theme(ui, &mut fresh) {
+                                return;
+                            }
+                            *center = ui.available_rect_before_wrap().top() + size::HEADER / 2.0;
+                            if docked {
+                                crate::editor::dock(ui, |ui| queue.panel_docked(ui, true, true));
+                            } else {
+                                queue.panel(ui, true);
+                            }
+                        },
+                        0.0,
+                    );
+                for width in [narrow, 240.0, 480.0] {
+                    h.set_size(vec2(width, 280.0));
+                    h.run_steps(3);
+                    for action in [tr!("export.cancel_all"), tr!("export.clear_finished")] {
+                        let rect = h.get_by_label(action).rect();
+                        assert_eq!(rect.height(), height);
+                        assert_eq!(rect.center().y, *h.state());
+                        if docked && width == narrow {
+                            assert_eq!(rect.width(), size::CONTROL);
+                        }
+                    }
+                    if !docked {
+                        let close = h.get_by_label(tr!("export.close_queue")).rect();
+                        assert_eq!(close.center().y, *h.state());
+                    }
                 }
             }
         }
