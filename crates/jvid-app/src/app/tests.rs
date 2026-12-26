@@ -95,7 +95,7 @@ fn welcome_harness(size: [f32; 2], ppp: f32) -> Harness<'static, App> {
 }
 
 fn painted_label<'a>(
-    h: &'a Harness<'_, App>,
+    h: &'a Harness<'_, impl Sized>,
     label: &str,
     bounds: Rect,
 ) -> &'a egui::epaint::TextShape {

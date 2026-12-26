@@ -8,7 +8,7 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use crate::editor::panel::Panel;
 use crate::editor::tokens::{color, radius, size, space};
 use egui::{
-    Align, Align2, Color32, CornerRadius, Layout, Rect, RichText, Sense, Ui, UiBuilder, WidgetInfo,
+    Align, Color32, CornerRadius, Layout, Rect, RichText, Sense, Ui, UiBuilder, WidgetInfo,
     WidgetType, pos2, vec2,
 };
 use j_ui::theme::{self, icon};
@@ -465,14 +465,8 @@ fn recent(ui: &mut Ui, r: &Row) -> bool {
         ui.allocate_exact_size(vec2(ui.available_width(), size::CONTROL), Sense::hover());
     tip(response, r);
     let (glyph, ink, _) = look(&r.status);
-    text(
-        ui,
-        pos2(rect.left() + space::S8 + size::ICON / 2.0, rect.center().y),
-        Align2::CENTER_CENTER,
-        glyph,
-        theme::icon_font(),
-        ink,
-    );
+    let center = pos2(rect.left() + space::S8 + size::ICON / 2.0, rect.center().y);
+    paint_icon(ui.painter(), center, glyph, ink);
     let left = rect.left() + space::S8 + size::ICON + space::S8;
     let reveal = Rect::from_center_size(
         pos2(
@@ -484,11 +478,8 @@ fn recent(ui: &mut Ui, r: &Row) -> bool {
     let name = file_name(&r.path);
     let width = reveal.left() - space::S4 - left;
     let galley = fit_text(ui, &name, theme::body(), color::ink_2(), width);
-    ui.painter().galley(
-        pos2(left, rect.center().y - galley.size().y / 2.0),
-        galley,
-        color::ink_2(),
-    );
+    let pos = crate::editor::label_pos(ui, &galley, left, rect.center().y);
+    ui.painter().galley(pos, galley, color::ink_2());
     r.status == Status::Done
         && ui
             .put(
@@ -726,12 +717,8 @@ fn head_button<'a>(
         (false, true) => Button::icon(glyph, label).ink(color::red()),
         (false, false) => Button::icon(glyph, label),
     };
-    // Keep the hit area inside the 32pt header, even with Soft's 36pt buttons.
-    if size::control() > size::HEADER {
-        button.small().height(size::HEADER).width(size::control())
-    } else {
-        button
-    }
+    // Leave 2pt above and below the button in the 32pt header.
+    button.small().width(size::control())
 }
 
 /// The cells of a row of `width`, left to right: file, preset, duration, size, progress, chip,
@@ -899,12 +886,12 @@ fn chip(ui: &mut Ui, cell: Rect, s: &Status) {
         CornerRadius::same(radius::SMALL),
         ink.gamma_multiply(tint),
     );
-    let icon_font = egui::FontId::new(12.0, theme::icon_font().family);
     let at = pos2(rect.left() + space::S4 + 6.0, rect.center().y);
-    text(ui, at, Align2::CENTER_CENTER, glyph, icon_font, ink);
+    crate::editor::paint_sized_icon(ui.painter(), at, glyph, 12.0, ink);
     let at = pos2(rect.left() + space::S4 + 12.0 + space::S4, rect.center().y);
     let galley = fit_text(ui, label, font, ink, (rect.right() - at.x - 6.0).max(0.0));
-    paint_fit(ui, pos2(at.x, at.y - galley.size().y / 2.0), galley, ink);
+    let pos = crate::editor::label_pos(ui, &galley, at.x, at.y);
+    paint_fit(ui, pos, galley, ink);
     ui.interact(
         rect,
         ui.id().with(("chip", cell.min.y as i32)),
@@ -948,10 +935,6 @@ fn cell(ui: &mut Ui, rect: Rect, s: &str, ink: Color32) {
                 .on_hover_text(s)
         },
     );
-}
-
-fn text(ui: &Ui, at: egui::Pos2, align: Align2, s: &str, font: egui::FontId, ink: Color32) {
-    ui.painter().text(at, align, s, font, ink);
 }
 
 /// "42% · 1:12 Left", or "Estimating…" before there's enough to go on.
@@ -1158,6 +1141,12 @@ mod tests {
                             }
                         });
                     h.run_steps(3);
+                    let close = h.get_by_label(tr!("export.close_queue")).rect();
+                    for action in [tr!("export.cancel_all"), tr!("export.clear_finished")] {
+                        let rect = h.get_by_label(action).rect();
+                        assert_eq!(rect.height(), j_ui::tokens::size::SMALL_CONTROL);
+                        assert_eq!(rect.center().y, close.center().y);
+                    }
                     for action in [tr!("prompt.cancel"), tr!("export.reveal")] {
                         let rect = h.get_by_label(action).rect();
                         assert!(

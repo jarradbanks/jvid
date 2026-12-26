@@ -13,7 +13,7 @@ pub(super) fn popup(trigger: &Response, bar_bottom: f32) -> Popup<'_> {
         .style(menu_style)
 }
 
-pub(super) fn submenu(ui: &mut Ui, label: &str, content: impl FnOnce(&mut Ui)) {
+pub(crate) fn submenu(ui: &mut Ui, label: &str, content: impl FnOnce(&mut Ui)) {
     let side = j_ui::tokens::size::icon();
     let arrow = egui::Atom::custom(ui.id(), egui::Vec2::splat(side));
     let button = egui::Button::new(label).right_text(arrow);

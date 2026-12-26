@@ -573,6 +573,51 @@ fn soft_migration_captures() {
     j_ui::i18n::set_language("en");
 }
 
+/// Compare the painted icon with a capital in the neighbouring label's actual font.
+fn icon_offset(h: &Harness<'_, impl Sized>, glyph: &str, label: &str) -> f32 {
+    let bounds = h.ctx.content_rect();
+    let icon = painted_label(h, glyph, bounds);
+    let text = painted_label(h, label, bounds);
+    let format = text.galley.job.sections[0].format.clone();
+    let cap = h
+        .ctx
+        .debug_painter()
+        .layout_job(egui::text::LayoutJob::simple_format('H'.into(), format));
+    let scale = h.ctx.pixels_per_point();
+    let center =
+        |y: f32, galley: &egui::Galley| (y * scale).round() + galley.mesh_bounds.center().y * scale;
+    center(icon.pos.y, &icon.galley) - center(text.pos.y, &cap)
+}
+
+fn queue_icon_offset(scale: f32, menu: bool) -> f32 {
+    use crate::export::queue::{self, Row, Status};
+
+    let rows = [Row {
+        path: "Intro.mp4".into(),
+        preset: "HD".into(),
+        duration: Time(0),
+        size: None,
+        status: Status::Done,
+    }];
+    let mut fresh = true;
+    let mut h = Harness::builder()
+        .with_size([720.0, 240.0])
+        .with_pixels_per_point(scale)
+        .build_ui(move |ui| {
+            if crate::test_util::install_theme(ui, &mut fresh) {
+                return;
+            }
+            if menu {
+                queue::menu(ui, &rows, false, "");
+            } else {
+                queue::panel(ui, &rows, false, true);
+            }
+        });
+    h.run();
+    let label = if menu { "Intro.mp4" } else { "Done" };
+    icon_offset(&h, icon::CIRCLE_CHECK, label)
+}
+
 #[test]
 fn label_baselines_and_icon_centres() {
     if !gpu() {
@@ -629,4 +674,66 @@ fn label_baselines_and_icon_centres() {
             );
         }
     }
+
+    let mut misaligned = Vec::new();
+    for scale in SCALES {
+        use jvid_core::media_library::LibraryEdit;
+        let mut h = harness([1280., 720.], scale);
+        let app = h.state_mut();
+        crate::playback::tests::add_solid(&mut app.history, [1.0; 4], Time(0));
+        let bin = LibraryEdit::CreateBin {
+            name: "Recordings".into(),
+        };
+        app.history.apply(Command::EditMediaLibrary(bin)).unwrap();
+        h.run();
+        h.get_by_label("Bins").click();
+        h.run();
+        // Keep this double click separate from the Bins tab click.
+        h.input_mut().time = Some(h.ctx.input(|i| i.time) + 1.0);
+        h.get_by_label("Recordings").click();
+        h.get_by_label("Recordings").click();
+        h.run();
+        let offsets = [
+            ("Finished export", queue_icon_offset(scale, true)),
+            ("Status chip", queue_icon_offset(scale, false)),
+            ("Track lock", icon_offset(&h, icon::LOCK, "V1")),
+            ("Track eye", icon_offset(&h, icon::EYE, "S")),
+            (
+                "Breadcrumb",
+                icon_offset(&h, icon::CHEVRON_RIGHT, "Recordings"),
+            ),
+        ];
+        for (name, dy) in offsets {
+            if dy.abs() > 1.0 {
+                misaligned.push((scale, name, dy));
+            }
+        }
+    }
+    assert!(
+        misaligned.is_empty(),
+        "Icon offsets in physical pixels: {misaligned:?}"
+    );
+}
+
+#[test]
+fn nested_menus_paint_the_icon_font_chevron() {
+    if !gpu() {
+        return;
+    }
+    let mut h = bin_harness();
+    let check = |h: &Harness<'_, App>, label: &str| {
+        let rect = h.get_by_label_contains(label).rect();
+        assert!(!h.output().shapes.iter().any(|shape| {
+            matches!(&shape.shape, egui::Shape::Text(text) if text.galley.text() == egui::containers::menu::SubMenuButton::RIGHT_ARROW)
+        }), "{label} uses the default menu arrow");
+        painted_label(h, icon::CHEVRON_RIGHT, rect);
+    };
+    h.get_by_label("Help").click();
+    h.run();
+    check(&h, "Tutorials");
+    h.key_press(egui::Key::Escape);
+    h.run();
+    h.get_by_label("arena_01.mkv").click_secondary();
+    h.run();
+    check(&h, "Move to Bin");
 }

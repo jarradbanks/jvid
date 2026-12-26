@@ -32,7 +32,7 @@ use crate::{autosave, project_file, relink};
 use eframe::egui_wgpu::wgpu;
 
 pub(crate) mod brand;
-mod menu;
+pub(crate) mod menu;
 mod recovery;
 #[cfg(test)]
 mod reel;

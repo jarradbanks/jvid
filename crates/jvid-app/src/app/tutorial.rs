@@ -1594,7 +1594,7 @@ impl App {
 
     /// The Help menu's Tutorials rows: each lesson with its length, and a check once done.
     pub(super) fn tutorials_menu(&mut self, ui: &mut egui::Ui) {
-        ui.menu_button(tr!("menu.tutorials"), |ui| {
+        super::menu::submenu(ui, tr!("menu.tutorials"), |ui| {
             for lesson in LESSONS {
                 let done = self.tutorials_done.iter().any(|d| d == lesson.id);
                 let side = j_ui::tokens::size::icon();

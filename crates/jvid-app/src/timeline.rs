@@ -15,8 +15,8 @@ use std::sync::{Arc, Mutex};
 
 use crate::editor::tokens::{color, radius, size, space};
 use egui::{
-    Align2, Color32, CornerRadius, CursorIcon, FontId, Key, Pos2, Rect, Sense, Stroke,
-    TextureHandle, Ui, pos2, vec2,
+    Align2, Color32, CornerRadius, CursorIcon, Key, Pos2, Rect, Sense, Stroke, TextureHandle, Ui,
+    pos2, vec2,
 };
 use j_ui::theme::{self, icon};
 use j_ui::tokens::size::CONTROL as TRACK_BUTTON_HEIGHT;
@@ -2202,13 +2202,7 @@ impl Timeline {
             _ if fx => color::green(),
             _ => color::ink(),
         };
-        painter.text(
-            id_rect.center(),
-            Align2::CENTER_CENTER,
-            &label,
-            theme::body_strong(),
-            ink,
-        );
+        header_label(ui, painter, id_rect.center(), &label, ink);
         target.widget_info(|| {
             let name = match fx {
                 true => tr!(
@@ -2237,19 +2231,15 @@ impl Timeline {
         }
 
         // Toggles, right-aligned: lock, hide or mute, solo.
-        let (hide_glyph, hide_on, hide_font, hide_tip) = match track.kind {
-            TrackKind::Video if track.hidden => (
-                icon::EYE_OFF,
-                true,
-                theme::icon_font(),
-                tr!("timeline.show"),
-            ),
-            TrackKind::Video => (icon::EYE, false, theme::icon_font(), tr!("timeline.hide")),
+        let (hide_glyph, hide_on, hide_tip) = match track.kind {
+            TrackKind::Video if track.hidden => {
+                (ToggleMark::Icon(icon::EYE_OFF), true, tr!("timeline.show"))
+            }
+            TrackKind::Video => (ToggleMark::Icon(icon::EYE), false, tr!("timeline.hide")),
             // M and S are mixer notation, kept like keycaps.
             TrackKind::Audio => (
-                verbatim("M"),
+                ToggleMark::Letter(verbatim("M")),
                 track.muted,
-                theme::body_strong(),
                 tr!("timeline.mute"),
             ),
         };
@@ -2280,17 +2270,15 @@ impl Timeline {
 
         let toggles = [
             (
-                icon::LOCK,
+                ToggleMark::Icon(icon::LOCK),
                 track.locked,
-                theme::icon_font(),
                 tr!("timeline.lock"),
                 false,
             ),
-            (hide_glyph, hide_on, hide_font, hide_tip, false),
+            (hide_glyph, hide_on, hide_tip, false),
             (
-                verbatim("S"),
+                ToggleMark::Letter(verbatim("S")),
                 track.solo,
-                theme::body_strong(),
                 tr!("timeline.solo"),
                 true,
             ),
@@ -2301,24 +2289,13 @@ impl Timeline {
         let audio = track.kind == TrackKind::Audio;
         let arm_x = x - step;
         let name_right = if audio { arm_x } else { x } - space::S4;
-        for (n, (glyph, on, font, tip, solo)) in toggles.into_iter().enumerate() {
+        for (n, (glyph, on, tip, solo)) in toggles.into_iter().enumerate() {
             let r = Rect::from_min_size(
                 pos2(x, mid - size::SMALL_CONTROL / 2.0),
                 vec2(size::SMALL_CONTROL, size::SMALL_CONTROL),
             );
             x += step;
-            if toggle(
-                ui,
-                painter,
-                r,
-                column,
-                id.with(n),
-                glyph,
-                font,
-                on,
-                solo,
-                tip,
-            ) {
+            if toggle(ui, painter, r, column, id.with(n), glyph, on, solo, tip) {
                 edit = match n {
                     0 => set(&|s| s.locked = !s.locked),
                     1 if track.kind == TrackKind::Video => set(&|s| s.hidden = !s.hidden),
@@ -2337,15 +2314,13 @@ impl Timeline {
             } else {
                 tr!("timeline.arm")
             };
-            let font = theme::body_strong();
             if toggle(
                 ui,
                 painter,
                 r,
                 column,
                 id.with("arm"),
-                "",
-                font,
+                ToggleMark::Arm,
                 armed,
                 false,
                 tip,
@@ -2408,7 +2383,7 @@ impl Timeline {
             );
             job.wrap = egui::text::TextWrapping::truncate_at_width(name_rect.width().max(0.0));
             let g = painter.layout_job(job);
-            let pos = pos2(name_rect.left(), mid - g.size().y / 2.0);
+            let pos = crate::editor::label_pos(ui, &g, name_rect.left(), mid);
             painter.galley(pos, g, color::ink_2());
         }
         if body.double_clicked() {
@@ -2747,6 +2722,18 @@ fn add_menu(ui: &mut Ui, edit: &mut Option<Edit>, button_width: Option<f32>) {
     }
 }
 
+fn header_label(ui: &Ui, painter: &egui::Painter, center: Pos2, label: &str, ink: Color32) {
+    let galley = painter.layout_no_wrap(label.into(), theme::body_strong(), ink);
+    let pos = crate::editor::label_pos(ui, &galley, center.x - galley.size().x / 2.0, center.y);
+    painter.galley(pos, galley, ink);
+}
+
+enum ToggleMark {
+    Icon(&'static str),
+    Letter(&'static str),
+    Arm,
+}
+
 /// A 20px ghost toggle: Ink on Raised when on, or Amber for solo.
 #[allow(clippy::too_many_arguments)]
 fn toggle(
@@ -2755,8 +2742,7 @@ fn toggle(
     rect: Rect,
     column: Rect,
     id: egui::Id,
-    glyph: &str,
-    font: FontId,
+    glyph: ToggleMark,
     on: bool,
     solo: bool,
     name: &str,
@@ -2770,7 +2756,11 @@ fn toggle(
         _ => (Color32::TRANSPARENT, color::ink_3()),
     };
     painter.rect_filled(rect, CornerRadius::same(radius::SMALL), fill);
-    painter.text(rect.center(), Align2::CENTER_CENTER, glyph, font, ink);
+    match glyph {
+        ToggleMark::Icon(icon) => j_ui::widgets::paint_icon(painter, rect.center(), icon, ink),
+        ToggleMark::Letter(letter) => header_label(ui, painter, rect.center(), letter, ink),
+        ToggleMark::Arm => {} // The caller paints the recording state.
+    }
     if r.has_focus() {
         painter.add(j_ui::widgets::focus_ring(rect, radius::SMALL));
     }
